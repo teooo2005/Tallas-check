@@ -1,4 +1,4 @@
-const CACHE_NAME = 'size-check-v27';
+const CACHE_NAME = 'size-check-v26';
 const ASSETS = [
   './',
   './index.html',
