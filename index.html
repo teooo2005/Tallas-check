@@ -1,0 +1,2325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>Size Check</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --surface-2: #1f1f1f;
+      --border: #2a2a2a;
+      --text: #f5f5f5;
+      --muted: #8a8a8a;
+      --accent: #ffffff;
+      --accent-text: #0a0a0a;
+      --nav-bg: rgba(10, 10, 10, 0.94);
+    }
+
+    body.theme-light {
+      --bg: #f4f4f5;
+      --surface: #ffffff;
+      --surface-2: #ececef;
+      --border: #dcdce0;
+      --text: #111111;
+      --muted: #66666e;
+      --accent: #111111;
+      --accent-text: #ffffff;
+      --nav-bg: rgba(255, 255, 255, 0.94);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 16px 16px 104px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.4;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .app { max-width: 480px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 { font-size: 1.25rem; margin: 0; letter-spacing: -0.02em; font-weight: 700; }
+
+    .header-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px 4px 4px;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .header-pill:active { transform: scale(0.97); }
+
+    .pill-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      object-fit: cover;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .view, .subview { display: none; }
+    .view.active, .subview.active { display: block; }
+
+    .subtype-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .subtype-bar label { margin: 0; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+
+    .subtype-bar select, .styled-select {
+      width: 100%;
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .subtype-bar select { background: var(--surface); border-radius: 12px; }
+
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .tabs-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
+
+    .tab-btn, .subtab-btn, .seg-btn {
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .tab-btn.active, .subtab-btn.active, .seg-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .seg-row { display: grid; gap: 8px; }
+    .seg-row.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .seg-row.cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+    .accent-wrap { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+
+    .color-swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s ease;
+    }
+
+    .color-swatch.active {
+      border-color: var(--text);
+      transform: scale(1.12);
+      box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+    }
+
+    .color-picker-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 2px dashed var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .color-picker-btn input[type="color"] {
+      position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: none; padding: 0;
+    }
+
+    .summary-card {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .summary-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .summary-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; opacity: 0.65; }
+
+    .status-pill {
+      background: var(--accent-text);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .summary-verdict { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 6px; }
+    .summary-note { font-size: 0.82rem; opacity: 0.82; margin: 0 0 12px; }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(128, 128, 128, 0.25);
+    }
+
+    .diff-item { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.84rem; }
+    .diff-item small { opacity: 0.7; }
+    .diff-item strong { font-weight: 800; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 12px;
+      font-weight: 600;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+    .field { margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 5px; }
+
+    input[type="text"], input[type="number"], input[type="search"] {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .search-box { position: relative; display: flex; align-items: center; margin-bottom: 12px; }
+    .search-box svg {
+      position: absolute; left: 12px; width: 18px; height: 18px; stroke: var(--muted);
+      fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+    }
+    .search-box input { padding-left: 38px; padding-right: 34px; font-size: 0.9rem; }
+    .search-clear-btn {
+      position: absolute; right: 8px; background: transparent; border: none; color: var(--muted);
+      font-size: 0.9rem; padding: 4px 6px; cursor: pointer; display: none;
+    }
+
+    .upload-box {
+      display: block; width: 100%; text-align: center; padding: 12px; border: 1px dashed var(--border);
+      border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 0.85rem;
+      font-weight: 600; cursor: pointer; margin-bottom: 10px;
+    }
+    .upload-box input { display: none; }
+
+    .photo-preview-wrap { display: none; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .photo-preview-wrap img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+
+    .ocr-status { font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; display: none; }
+    .ocr-sizes { display: none; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .size-chip {
+      padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .size-chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+    .ocr-preview {
+      max-height: 140px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; font-size: 0.75rem; color: var(--muted);
+      white-space: pre-wrap; margin-bottom: 12px; display: none;
+    }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+    .copy-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+
+    button.action, label.action {
+      flex: 1; padding: 11px; border-radius: 12px; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); text-align: center; display: inline-flex; align-items: center; justify-content: center;
+    }
+    button.action.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    button.action.danger { border-color: #7f1d1d; color: #f87171; background: transparent; }
+    body.theme-light button.action.danger { border-color: #dc2626; color: #dc2626; }
+
+    .preset-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .preset-item:last-child { border-bottom: none; }
+    .preset-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+    .preset-thumb {
+      width: 48px; height: 48px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border);
+      background: var(--surface-2); display: flex; align-items: center; justify-content: center;
+      font-size: 1.15rem; color: var(--muted); flex-shrink: 0;
+    }
+    .preset-info { min-width: 0; }
+    .preset-info strong { display: block; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .preset-info small { color: var(--muted); font-size: 0.74rem; display: block; }
+    .preset-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+    .mini-btn {
+      padding: 6px 9px; font-size: 0.73rem; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); cursor: pointer; font-weight: 600;
+    }
+
+    /* GALERÍA DE SNEAKERS */
+    .sneakers-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .sneaker-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .sneaker-media {
+      width: 100%; aspect-ratio: 1 / 1; background: var(--bg);
+      display: flex; align-items: center; justify-content: center; font-size: 2.2rem; color: var(--muted);
+    }
+    .sneaker-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .sneaker-body { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .sneaker-name { font-size: 0.88rem; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sneaker-size { font-size: 0.74rem; color: var(--muted); margin: 0; }
+    .sneaker-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .sneaker-actions .mini-btn { flex: 1; text-align: center; }
+
+    .profile-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-2); margin-bottom: 8px;
+    }
+    .profile-row.active { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+    .profile-row-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+    .profile-row-avatar {
+      width: 38px; height: 38px; border-radius: 999px; object-fit: cover; background: var(--surface);
+      color: var(--text); display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.95rem; flex-shrink: 0; border: 1px solid var(--border);
+    }
+    .profile-row.active .profile-row-avatar { background: var(--accent-text); color: var(--accent); border-color: transparent; }
+    .profile-row strong { font-size: 0.92rem; display: block; }
+    .profile-row small { display: block; font-size: 0.72rem; opacity: 0.75; }
+    .profile-row.active .mini-btn { background: var(--accent-text); color: var(--accent); border-color: var(--accent-text); }
+
+    .storage-meta { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    .storage-bar {
+      width: 100%; height: 8px; background: var(--surface-2); border-radius: 999px;
+      overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .storage-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.25s ease; }
+    .setting-hint { font-size: 0.76rem; color: var(--muted); margin: 8px 0 0; }
+
+    .outfit-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .outfit-card:last-child { margin-bottom: 0; }
+    .outfit-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .outfit-header strong { font-size: 0.94rem; }
+    .outfit-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+    .outfit-slot {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 6px;
+      text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .outfit-slot img, .outfit-slot .slot-placeholder {
+      width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; background: var(--surface);
+      display: flex; align-items: center; justify-content: center; font-size: 1.3rem; color: var(--muted);
+    }
+    .outfit-slot .slot-role { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); opacity: 0.7; }
+    .outfit-slot span.slot-name { font-size: 0.68rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+    .outfit-preview-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+    .empty { color: var(--muted); font-size: 0.82rem; text-align: center; padding: 10px 0; }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px); z-index: 200; display: none;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; }
+    .modal-header h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+
+    .profile-hero {
+      display: flex; align-items: center; gap: 14px; margin-bottom: 14px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .profile-avatar-lg {
+      width: 72px; height: 72px; border-radius: 999px; object-fit: cover; background: var(--accent);
+      color: var(--accent-text); display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem; font-weight: 800; border: 2px solid var(--border); flex-shrink: 0; overflow: hidden;
+    }
+    .profile-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+    .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; text-align: center; }
+    .stat-box strong { display: block; font-size: 1rem; font-weight: 800; }
+    .stat-box span { font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .modal-divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--nav-bg);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border); padding: 8px 16px calc(10px + env(safe-area-inset-bottom)); z-index: 100;
+    }
+    .bottom-nav-inner { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+    .nav-btn {
+      background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px; padding: 6px 10px; cursor: pointer; font-size: 0.7rem; font-weight: 600;
+    }
+    .nav-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-btn.active { color: var(--accent); }
+    .nav-home-btn {
+      width: 58px; height: 44px; border-radius: 14px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); display: flex; align-items: center;
+      justify-content: center; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+    .nav-home-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .nav-home-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Size Check</h1>
+      <button type="button" class="header-pill" id="headerProfileBadge" aria-label="Mi perfil">
+        <span class="pill-avatar" id="headerAvatar">Y</span>
+        <span id="headerProfileName">Yo</span>
+      </button>
+    </header>
+
+    <!-- VISTA: HOME (COMPARADOR) -->
+    <main id="view-home" class="view active">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-cat="tee" id="tabCatTee">Camiseta</button>
+        <button type="button" class="tab-btn" data-cat="hoodie" id="tabCatHoodie">Sudadera</button>
+        <button type="button" class="tab-btn" data-cat="bottom" id="tabCatBottom">Pantalón</button>
+      </div>
+
+      <div class="subtype-bar">
+        <label for="subtypeSelect" id="lblType">Tipo:</label>
+        <select id="subtypeSelect"></select>
+      </div>
+
+      <section class="summary-card">
+        <div class="summary-top">
+          <span class="summary-title" id="summaryTitle">Resultado vs Yo</span>
+          <span class="status-pill" id="statusBadge">Esperando datos</span>
+        </div>
+        <p class="summary-verdict" id="verdictText">Mete las medidas del vendedor</p>
+        <p class="summary-note" id="verdictNote">Se compara en medidas reales (pecho/cintura plano o total). Si tiene hombro caído, la manga se compensa sola.</p>
+        <div class="diff-grid" id="diffGrid"></div>
+      </section>
+
+      <section class="card">
+        <p class="card-title" id="titleVendorTable">Tabla del vendedor</p>
+        <label class="upload-box" id="ocrUploadLabel">
+          📷 Subir foto / captura de la tabla (ES / EN / 中文)
+          <input type="file" id="ocrInput" accept="image/*" />
+        </label>
+        <div class="ocr-status" id="ocrStatus"></div>
+        <div class="ocr-sizes" id="ocrSizes"></div>
+        <div class="ocr-preview" id="ocrPreview"></div>
+
+        <div class="field">
+          <label for="vendorLabel" id="lblVendorSize">Talla que estás mirando (opcional, ej: S, M, L, XL, 2)</label>
+          <input type="text" id="vendorLabel" placeholder="Ej: L" />
+        </div>
+
+        <div class="grid-2" id="vendorInputs"></div>
+        <div class="btn-row">
+          <button type="button" class="action" id="clearVendorBtn">Limpiar vendedor</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <p class="card-title"><span id="lblIdealRefPrefix">Tu referencia ideal</span> (<span id="refProfileName"></span> · <span id="refCatName"></span>)</p>
+        <div class="grid-2" id="refInputs"></div>
+        <div class="btn-row">
+          <button type="button" class="action" id="goWardrobeBtn">Guardar con foto en el armario →</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- VISTA: ARMARIO (PRENDAS | SNEAKERS | OUTFITS) -->
+    <main id="view-menu" class="view">
+      <div class="tabs-3">
+        <button type="button" class="subtab-btn active" data-subview="prendas" id="subtabPrendas">Prendas</button>
+        <button type="button" class="subtab-btn" data-subview="sneakers" id="subtabSneakers">Sneakers</button>
+        <button type="button" class="subtab-btn" data-subview="outfits" id="subtabOutfits">Outfits</button>
+      </div>
+
+      <!-- SUB-VISTA: PRENDAS -->
+      <div id="subview-prendas" class="subview active">
+        <section class="card">
+          <p class="card-title" id="titleProfiles">Perfiles</p>
+          <div id="profilesList"></div>
+          <div class="btn-row">
+            <button type="button" class="action primary" id="addProfileBtn">+ Nuevo perfil</button>
+          </div>
+        </section>
+
+        <section class="card" id="wardrobeFormCard">
+          <p class="card-title" id="wardrobeFormTitle">Guardar en el armario (<span id="wardrobeProfileName"></span>)</p>
+          <div class="field">
+            <label for="refName" id="lblGarmentName">Nombre de la prenda, puffer, zapatilla o accesorio</label>
+            <input type="text" id="refName" placeholder="Ej: Puffer negra / Sudadera / Gorra / Asics" />
+          </div>
+          <div class="field">
+            <label for="wardrobeSubSelect" id="lblCategory">Categoría</label>
+            <select id="wardrobeSubSelect" class="styled-select"></select>
+          </div>
+
+          <div class="field" id="sneakerSizeWrap" style="display:none;">
+            <label for="sneakerSizeInput" id="extraFieldLabel">Talla EU (opcional)</label>
+            <input type="text" id="sneakerSizeInput" placeholder="Ej: 42" />
+          </div>
+
+          <div class="grid-2" id="editMeasuresWrap" style="display:none; margin-bottom:10px;"></div>
+
+          <label class="upload-box" id="lblAddPhoto">
+            🖼️ Añadir / cambiar foto (opcional)
+            <input type="file" id="garmentPhotoInput" accept="image/*" />
+          </label>
+          <div class="photo-preview-wrap" id="photoPreviewWrap">
+            <img id="photoPreviewImg" alt="Vista previa" />
+            <button type="button" class="mini-btn" id="removePhotoBtn">Quitar foto</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="action" id="cancelEditBtn" style="display:none;">Cancelar</button>
+            <button type="button" class="action primary" id="savePresetBtn">Guardar en el armario</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <p class="card-title"><span id="lblSavedWardrobe">Armario guardado</span> (<span id="wardrobeCount">0</span>)</p>
+          <div class="search-box">
+            <svg viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+            </svg>
+            <input type="search" id="wardrobeSearchInput" placeholder="Buscar prenda, puffer, sneaker, categoría..." />
+            <button type="button" class="search-clear-btn" id="clearSearchBtn" aria-label="Limpiar búsqueda">✕</button>
+          </div>
+          <div id="presetList" class="empty">Aún no has guardado prendas en este perfil.</div>
+        </section>
+      </div>
+
+      <!-- SUB-VISTA: SNEAKERS (GALERÍA) -->
+      <div id="subview-sneakers" class="subview">
+        <section class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <p class="card-title" style="margin:0;"><span id="lblSneakersGallery">Colección de sneakers</span> (<span id="sneakersGalleryCount">0</span>)</p>
+            <button type="button" class="mini-btn" id="addSneakerQuickBtn">+ Añadir</button>
+          </div>
+          <div id="sneakersGalleryList" class="empty">Aún no has guardado sneakers en este perfil.</div>
+        </section>
+      </div>
+
+      <!-- SUB-VISTA: OUTFITS -->
+      <div id="subview-outfits" class="subview">
+        <section class="card">
+          <p class="card-title"><span id="lblCreateOutfit">Crear outfit</span> (<span id="outfitProfileName"></span>)</p>
+          <div class="field">
+            <label for="outfitName" id="lblOutfitName">Nombre del outfit</label>
+            <input type="text" id="outfitName" placeholder="Ej: Invierno puffer / Casual finde" />
+          </div>
+          <div class="field">
+            <label for="outfitTopSelect" id="lblOutfitTop">Arriba (Camiseta / Sudadera)</label>
+            <select id="outfitTopSelect" class="styled-select"></select>
+          </div>
+          <div class="field">
+            <label for="outfitOuterSelect" id="lblOutfitOuter">Extra arriba (opcional: Puffer / Chaqueta)</label>
+            <select id="outfitOuterSelect" class="styled-select"></select>
+          </div>
+          <div class="field">
+            <label for="outfitBottomSelect" id="lblOutfitBottom">Abajo (Pantalón largo / corto)</label>
+            <select id="outfitBottomSelect" class="styled-select"></select>
+          </div>
+          <div class="field">
+            <label for="outfitSneakerSelect" id="lblOutfitSneaker">Sneakers / Zapatillas</label>
+            <select id="outfitSneakerSelect" class="styled-select"></select>
+          </div>
+          <div class="field">
+            <label for="outfitAccessorySelect" id="lblOutfitAccessory">Accesorio (opcional: Gorra / Reloj / Bolso...)</label>
+            <select id="outfitAccessorySelect" class="styled-select"></select>
+          </div>
+
+          <div class="outfit-preview-box">
+            <label style="margin-bottom:8px;" id="lblPreview">Vista previa</label>
+            <div class="outfit-stack" id="outfitBuilderPreview"></div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="action primary" id="saveOutfitBtn">Guardar outfit</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <p class="card-title"><span id="lblSavedOutfits">Mis outfits guardados</span> (<span id="outfitsCount">0</span>)</p>
+          <div id="outfitsList" class="empty">Aún no has creado ningún outfit en este perfil.</div>
+        </section>
+      </div>
+    </main>
+
+    <!-- VISTA: AJUSTES -->
+    <main id="view-settings" class="view">
+      <section class="card">
+        <p class="card-title" id="titleLanguage">Idioma</p>
+        <div class="seg-row cols-3">
+          <button type="button" class="seg-btn active" data-lang="es">Español</button>
+          <button type="button" class="seg-btn" data-lang="en">English</button>
+          <button type="button" class="seg-btn" data-lang="fr">Français</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <p class="card-title" id="titleTheme">Tema / Apariencia</p>
+        <div class="seg-row cols-2">
+          <button type="button" class="seg-btn active" data-theme="dark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <span id="lblDark">Oscuro</span>
+          </button>
+          <button type="button" class="seg-btn" data-theme="light">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <span id="lblLight">Claro</span>
+          </button>
+        </div>
+
+        <div class="accent-wrap">
+          <label id="lblAccentColor">Color de acento (botones y tarjetas)</label>
+          <div class="color-row" id="accentPalette">
+            <button type="button" class="color-swatch" data-accent="default" title="Clásico (Blanco / Negro)" style="background: linear-gradient(135deg, #ffffff 50%, #111111 50%);"></button>
+            <button type="button" class="color-swatch" data-accent="#f97316" title="Naranja" style="background: #f97316;"></button>
+            <button type="button" class="color-swatch" data-accent="#3b82f6" title="Azul" style="background: #3b82f6;"></button>
+            <button type="button" class="color-swatch" data-accent="#10b981" title="Verde" style="background: #10b981;"></button>
+            <button type="button" class="color-swatch" data-accent="#8b5cf6" title="Morado" style="background: #8b5cf6;"></button>
+            <button type="button" class="color-swatch" data-accent="#ef4444" title="Rojo" style="background: #ef4444;"></button>
+            <label class="color-picker-btn" title="Color personalizado">
+              +
+              <input type="color" id="customAccentInput" value="#f97316" />
+            </label>
+          </div>
+          <p class="setting-hint" id="hintAccent">Pulsa un color o toca <strong>+</strong> para elegir cualquiera a tu gusto. El texto se ajusta solo para que siempre se lea bien.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <p class="card-title" id="titleUnits">Unidades</p>
+        <div class="seg-row cols-2">
+          <button type="button" class="seg-btn active" data-unit="cm" id="btnUnitCm">Centímetros (CM)</button>
+          <button type="button" class="seg-btn" data-unit="in" id="btnUnitIn">Pulgadas (IN)</button>
+        </div>
+        <p class="setting-hint" id="hintUnits">Los datos se guardan internamente en cm para no perder precisión; si cambias a pulgadas se convierten al mostrarlos.</p>
+      </section>
+
+      <section class="card">
+        <p class="card-title" id="titleFit">Tolerancia / Preferencia de corte</p>
+        <div class="seg-row cols-3">
+          <button type="button" class="seg-btn" data-fit="tight" id="btnFitTight">Ajustado</button>
+          <button type="button" class="seg-btn active" data-fit="normal" id="btnFitNormal">Normal</button>
+          <button type="button" class="seg-btn" data-fit="oversize" id="btnFitOversize">Oversize</button>
+        </div>
+        <p class="setting-hint" id="fitPrefHint">Equilibrado: tolerancia estándar de ±3 cm en ancho y largo.</p>
+      </section>
+
+      <section class="card">
+        <p class="card-title" id="titleOcrLang">Idioma por defecto del OCR</p>
+        <div class="seg-row cols-2">
+          <button type="button" class="seg-btn active" data-ocr-lang="eng+spa+chi_sim">ES + EN + 中文</button>
+          <button type="button" class="seg-btn" data-ocr-lang="eng+spa" id="btnOcrFast">ES + EN (rápido)</button>
+        </div>
+        <p class="setting-hint" id="hintOcr">Usa <strong>ES + EN</strong> si no vas a escanear tablas en chino para que vaya más rápido.</p>
+      </section>
+
+      <section class="card">
+        <p class="card-title" id="titleBackup">Copia de seguridad (JSON)</p>
+        <div class="btn-row" style="margin-top:0;">
+          <button type="button" class="action primary" id="exportJsonBtn">Exportar copia</button>
+          <label class="action" id="importJsonLabel">
+            Importar copia
+            <input type="file" id="importJsonInput" accept="application/json,.json" style="display:none;" />
+          </label>
+        </div>
+        <p class="setting-hint" id="hintBackup">Descarga un archivo <strong>.json</strong> con tus perfiles, fotos, medidas y outfits para no perderlos nunca o pasarlos a otro móvil.</p>
+      </section>
+
+      <section class="card">
+        <p class="card-title" id="titleStorage">Uso de almacenamiento y caché</p>
+        <div class="storage-meta">
+          <span id="storageText">Calculando...</span>
+          <span id="storagePct">0%</span>
+        </div>
+        <div class="storage-bar">
+          <div class="storage-fill" id="storageFill"></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="action" id="clearCacheBtn">Limpiar caché</button>
+          <button type="button" class="action danger" id="resetAllBtn">Borrar datos</button>
+        </div>
+        <p class="setting-hint" id="hintStorage"><strong>Limpiar caché</strong> actualiza la app sin borrar tus prendas. <strong>Borrar datos</strong> elimina perfiles, fotos y outfits de este navegador.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 1: MI PERFIL (LIMPIO) -->
+  <div class="modal-overlay" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="profileModalTitle">Mi perfil</h2>
+        <button type="button" class="mini-btn" id="closeProfileModalBtn" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="profile-hero">
+        <div class="profile-avatar-lg" id="modalAvatarPreview">Y</div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
+          <label class="upload-box" id="lblChangeAvatar" style="margin-bottom:0; padding:9px 10px; font-size:0.8rem;">
+            📷 Cambiar foto
+            <input type="file" id="profileAvatarInput" accept="image/*" />
+          </label>
+          <button type="button" class="mini-btn" id="removeAvatarBtn" style="display:none; align-self:flex-start;">Quitar foto</button>
+        </div>
+      </div>
+
+      <div class="profile-stats-grid" id="profileStatsGrid">
+        <div class="stat-box"><strong id="statPrendas">0</strong><span id="lblStatGarments">Prendas</span></div>
+        <div class="stat-box"><strong id="statSneakers">0</strong><span id="lblStatSneakers">Sneakers</span></div>
+        <div class="stat-box"><strong id="statAcc">0</strong><span id="lblStatAcc">Accesorios</span></div>
+        <div class="stat-box"><strong id="statOutfits">0</strong><span id="lblStatOutfits">Outfits</span></div>
+      </div>
+
+      <div class="field">
+        <label for="modalProfileName" id="lblProfileName">Nombre</label>
+        <input type="text" id="modalProfileName" placeholder="Ej: Teo" />
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="modalProfileHeight" id="lblHeight">Altura (cm)</label>
+          <input type="number" id="modalProfileHeight" placeholder="Ej: 175" />
+        </div>
+        <div class="field">
+          <label for="modalProfileWeight" id="lblWeight">Peso (kg)</label>
+          <input type="number" id="modalProfileWeight" placeholder="Ej: 65" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="modalProfileBuild" id="lblBuild">Complexión / Fit favorito</label>
+        <select id="modalProfileBuild" class="styled-select">
+          <option value="">—</option>
+          <option value="slim">Slim</option>
+          <option value="regular">Regular</option>
+          <option value="athletic">Athletic</option>
+          <option value="oversize">Oversize</option>
+        </select>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="action" id="openMeasuresModalBtn">📏 Editar medidas base →</button>
+      </div>
+
+      <div class="btn-row" style="margin-top:8px;">
+        <button type="button" class="action primary" id="saveProfileModalBtn">Guardar perfil</button>
+      </div>
+
+      <div class="modal-divider"></div>
+
+      <p class="card-title" style="margin-bottom:8px;" id="titleSwitchProfile">Cambiar de perfil</p>
+      <div id="modalProfilesList"></div>
+      <div class="btn-row">
+        <button type="button" class="action" id="modalAddProfileBtn">+ Nuevo perfil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: MEDIDAS BASE DEL PERFIL (DEDICADO) -->
+  <div class="modal-overlay" id="measuresModal" role="dialog" aria-modal="true" aria-labelledby="measuresModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <button type="button" class="mini-btn" id="backToProfileBtn">← Volver</button>
+        <h2 id="measuresModalTitle" style="flex:1; text-align:center;">Medidas base</h2>
+        <button type="button" class="mini-btn" id="closeMeasuresModalBtn" aria-label="Cerrar">✕</button>
+      </div>
+
+      <p class="setting-hint" style="margin-top:0; margin-bottom:12px;" id="measuresHintWrap">
+        <strong id="measuresProfileName">Yo</strong>
+      </p>
+
+      <div class="field">
+        <label for="modalMeasuresSubSelect" id="lblMeasuresCat">Categoría</label>
+        <select id="modalMeasuresSubSelect" class="styled-select"></select>
+      </div>
+
+      <div class="grid-2" id="modalMeasuresInputs" style="margin-top:10px;"></div>
+
+      <div class="copy-row">
+        <select id="modalCopyFromSelect" class="styled-select" style="font-size:0.82rem; padding:9px 10px;"></select>
+        <button type="button" class="mini-btn" id="modalCopyMeasuresBtn" style="padding:10px 12px; white-space:nowrap;">Copiar aquí</button>
+      </div>
+      <p class="setting-hint" id="modalCopyFeedback" style="display:none; margin-top:6px;"></p>
+
+      <div class="btn-row" style="margin-top:16px;">
+        <button type="button" class="action primary" id="saveMeasuresModalBtn">Guardar medidas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENÚ INFERIOR -->
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-btn" data-view="menu" aria-label="Armario">
+        <svg viewBox="0 0 24 24">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <span id="navWardrobe">Armario</span>
+      </button>
+
+      <button type="button" class="nav-home-btn active" data-view="home" aria-label="Inicio">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5 9.5V20h14V9.5"></path>
+        </svg>
+      </button>
+
+      <button type="button" class="nav-btn" data-view="settings" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span id="navSettings">Ajustes</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const I18N = {
+      es: {
+        navWardrobe: 'Armario', navSettings: 'Ajustes',
+        catTee: 'Camiseta', catHoodie: 'Sudadera', catBottom: 'Pantalón', typeLabel: 'Tipo:',
+        resultVs: 'Resultado vs', waitingData: 'Esperando datos', enterVendor: 'Mete las medidas del vendedor',
+        defaultNote: 'Se compara en medidas reales (pecho/cintura plano o total). Si tiene hombro caído, la manga se compensa sola.',
+        vendorTable: 'Tabla del vendedor', ocrUpload: 'Subir foto / captura de la tabla',
+        vendorSizeLbl: 'Talla que estás mirando (opcional, ej: S, M, L, XL, 2)', clearVendor: 'Limpiar vendedor',
+        idealRef: 'Tu referencia ideal', saveWithPhotoBtn: 'Guardar con foto en el armario →',
+        subGarments: 'Prendas', subSneakers: 'Sneakers', subOutfits: 'Outfits',
+        profiles: 'Perfiles', newProfile: '+ Nuevo perfil', saveInWardrobe: 'Guardar en el armario', editing: 'Editando',
+        garmentName: 'Nombre de la prenda, puffer, zapatilla o accesorio', category: 'Categoría',
+        sizeEuOpt: 'Talla EU (opcional)', noteOpt: 'Nota / detalle (opcional)',
+        addChangePhoto: '🖼️ Añadir / cambiar foto (opcional)', removePhoto: 'Quitar foto', cancel: 'Cancelar', saveChanges: 'Guardar cambios',
+        savedWardrobe: 'Armario guardado', searchPh: 'Buscar prenda, puffer, sneaker, categoría...',
+        emptyWardrobe: 'Aún no has guardado prendas en este perfil.', noResults: 'No se encontraron resultados para',
+        sneakersGallery: 'Colección de sneakers', addBtn: '+ Añadir', emptySneakers: 'Aún no has guardado sneakers en este perfil.',
+        sizeEuShort: 'Talla EU', noSize: 'Sin talla',
+        createOutfit: 'Crear outfit', outfitName: 'Nombre del outfit', outfitTop: 'Arriba (Camiseta / Sudadera)',
+        outfitOuter: 'Extra arriba (opcional: Puffer / Chaqueta)', outfitBottom: 'Abajo (Pantalón largo / corto)',
+        outfitSneaker: 'Sneakers / Zapatillas', outfitAcc: 'Accesorio (opcional: Gorra / Reloj / Bolso...)',
+        preview: 'Vista previa', saveOutfit: 'Guardar outfit', savedOutfits: 'Mis outfits guardados', emptyOutfits: 'Aún no has creado ningún outfit en este perfil.',
+        useBtn: 'Usar', editBtn: 'Editar',
+        language: 'Idioma', themeTitle: 'Tema / Apariencia', dark: 'Oscuro', light: 'Claro',
+        accentLbl: 'Color de acento (botones y tarjetas)',
+        accentHint: 'Pulsa un color o toca <strong>+</strong> para elegir cualquiera a tu gusto. El texto se ajusta solo para que siempre se lea bien.',
+        units: 'Unidades', cm: 'Centímetros (CM)', inches: 'Pulgadas (IN)',
+        unitsHint: 'Los datos se guardan internamente en cm para no perder precisión; si cambias a pulgadas se convierten al mostrarlos.',
+        fitTitle: 'Tolerancia / Preferencia de corte', fitTight: 'Ajustado', fitNormal: 'Normal', fitOversize: 'Oversize',
+        fitHintTight: 'Más estricto: avisa pronto si una prenda queda un poco ancha o larga.',
+        fitHintNormal: 'Equilibrado: tolerancia estándar de ±3 cm en ancho y largo.',
+        fitHintOversize: 'Más permisivo con prendas amplias: ideal si buscas cortes anchos o boxy.',
+        ocrLangTitle: 'Idioma por defecto del OCR', ocrFast: 'ES + EN (rápido)',
+        ocrHint: 'Usa <strong>ES + EN</strong> si no vas a escanear tablas en chino para que vaya más rápido.',
+        backupTitle: 'Copia de seguridad (JSON)', exportBtn: 'Exportar copia', importBtn: 'Importar copia',
+        backupHint: 'Descarga un archivo <strong>.json</strong> con tus perfiles, fotos, medidas y outfits para no perderlos nunca o pasarlos a otro móvil.',
+        storageTitle: 'Uso de almacenamiento y caché', clearCache: 'Limpiar caché', resetAll: 'Borrar datos',
+        storageHint: '<strong>Limpiar caché</strong> actualiza la app sin borrar tus prendas. <strong>Borrar datos</strong> elimina perfiles, fotos y outfits de este navegador.',
+        myProfile: 'Mi perfil', changePhoto: '📷 Cambiar foto',
+        statGarments: 'Prendas', statSneakers: 'Sneakers', statAcc: 'Accesorios', statOutfits: 'Outfits',
+        nameLbl: 'Nombre', heightLbl: 'Altura (cm)', weightLbl: 'Peso (kg)', buildLbl: 'Complexión / Fit favorito',
+        editBaseMeasures: '📏 Editar medidas base →', saveProfile: 'Guardar perfil', switchProfile: 'Cambiar de perfil',
+        back: '← Volver', baseMeasures: 'Medidas base', copyHere: 'Copiar aquí', copyFromPrefix: 'Copiar desde',
+        copiedFrom: 'Medidas copiadas desde', saveMeasures: 'Guardar medidas', usedLabel: 'Usado',
+        subLabels: {
+          tee_short: 'Manga corta', tee_long: 'Manga larga', hoodie_std: 'Sudadera', jacket_std: 'Chaqueta',
+          puffer_std: 'Puffer / Abrigo', bottom_long: 'Pantalón largo', bottom_short: 'Pantalón corto',
+          sneakers: 'Sneakers / Zapatillas', accessories: 'Accesorios'
+        },
+        fields: { length: 'Largo', chest: 'Pecho', sleeve: 'Manga', shoulder: 'Hombro', waist: 'Cintura', rise: 'Tiro', hem_long: 'Bajo', hem_short: 'Pierna' },
+        advice: {
+          small: 'Pequeña', big: 'Grande', short: 'Corta', long: 'Larga', tight: 'Estrecha',
+          dropShoulder: 'Hombro caído', boxy: 'Boxy', sleeve: 'Manga justa', exact: 'Clavada', good: 'Buena opción',
+          tWaistTight: (s) => `${s} justa de cintura`, nWaistTight: 'Prueba la siguiente talla para ir cómodo.',
+          tWaistBig: (s) => `${s} grande de cintura`, nWaistBig: 'Salvo con cinturón, mira una talla menos.',
+          tBottomShort: (s) => `${s} queda corta`, nBottomShort: 'Revisa una talla más si no buscas tobillero.',
+          tBottomLong: (s) => `${s} queda larga`, nBottomLong: 'Bien si buscas fit baggy o hacerle el bajo.',
+          tGood: (s) => `Buena opción: ${s}`, nHighRise: 'Tiro más alto que tu referencia.', nMatches: 'Encaja bien con tu referencia.',
+          tSmall: (s) => `${s} te quedará pequeña`, nSmall: 'Estrecha de pecho y corta de largo.',
+          tTight: (s) => `${s} es estrecha de pecho`, nTight: 'Si buscas ir cómodo, sube una talla.',
+          tShortAll: (s) => `${s} corta de largo y manga`, nShortAll: 'Te quedará justa incluso compensando el hombro.',
+          tDrop: (s) => `Oversized: ${s}`, nDrop: 'Hombro ancho compensa la manga corta de la tabla.',
+          tBoxy: (s) => `Corte boxy: ${s}`, nBoxy: 'Bien de pecho y manga, más corta de largo.',
+          tBig: (s) => `${s} te quedará grande`, nBig: 'Sobra ancho y largo frente a tu referencia.',
+          tShortLen: (s) => `${s} algo corta de largo`, nShortLen: 'Buen pecho, pero te quedará más arriba.',
+          tShortSleeve: (s) => `Manga justa en ${s}`, nShortSleeve: 'Bien de cuerpo, manga corta.',
+          tExact: (s) => `Clavada: ${s}`, nExact: 'Las medidas calcan tu referencia.', nGood: 'Diferencias asumibles frente a tu referencia.'
+        }
+      },
+      en: {
+        navWardrobe: 'Wardrobe', navSettings: 'Settings',
+        catTee: 'T-shirt', catHoodie: 'Hoodie', catBottom: 'Pants', typeLabel: 'Type:',
+        resultVs: 'Result vs', waitingData: 'Waiting for data', enterVendor: 'Enter seller measurements',
+        defaultNote: 'Compared in real measurements (chest/waist flat or full). Drop shoulders compensate sleeve length automatically.',
+        vendorTable: 'Seller size chart', ocrUpload: 'Upload chart photo / screenshot',
+        vendorSizeLbl: 'Size you are checking (optional, e.g. S, M, L, XL, 2)', clearVendor: 'Clear seller',
+        idealRef: 'Your ideal reference', saveWithPhotoBtn: 'Save with photo in wardrobe →',
+        subGarments: 'Clothes', subSneakers: 'Sneakers', subOutfits: 'Outfits',
+        profiles: 'Profiles', newProfile: '+ New profile', saveInWardrobe: 'Save to wardrobe', editing: 'Editing',
+        garmentName: 'Item name (puffer, hoodie, sneaker, accessory...)', category: 'Category',
+        sizeEuOpt: 'EU Size (optional)', noteOpt: 'Note / detail (optional)',
+        addChangePhoto: '🖼️ Add / change photo (optional)', removePhoto: 'Remove photo', cancel: 'Cancel', saveChanges: 'Save changes',
+        savedWardrobe: 'Saved wardrobe', searchPh: 'Search item, puffer, sneaker, category...',
+        emptyWardrobe: 'No items saved in this profile yet.', noResults: 'No results found for',
+        sneakersGallery: 'Sneakers collection', addBtn: '+ Add', emptySneakers: 'No sneakers saved in this profile yet.',
+        sizeEuShort: 'EU Size', noSize: 'No size',
+        createOutfit: 'Create outfit', outfitName: 'Outfit name', outfitTop: 'Top (T-shirt / Hoodie)',
+        outfitOuter: 'Outer layer (optional: Puffer / Jacket)', outfitBottom: 'Bottom (Pants / Shorts)',
+        outfitSneaker: 'Sneakers / Shoes', outfitAcc: 'Accessory (optional: Cap / Watch / Bag...)',
+        preview: 'Preview', saveOutfit: 'Save outfit', savedOutfits: 'Saved outfits', emptyOutfits: 'No outfits created in this profile yet.',
+        useBtn: 'Use', editBtn: 'Edit',
+        language: 'Language', themeTitle: 'Theme / Appearance', dark: 'Dark', light: 'Light',
+        accentLbl: 'Accent color (buttons & cards)',
+        accentHint: 'Tap a color or <strong>+</strong> to pick any color. Text contrast adjusts automatically.',
+        units: 'Units', cm: 'Centimeters (CM)', inches: 'Inches (IN)',
+        unitsHint: 'Stored internally in cm for precision; converted automatically when displayed in inches.',
+        fitTitle: 'Fit preference / Tolerance', fitTight: 'Fitted', fitNormal: 'Regular', fitOversize: 'Oversize',
+        fitHintTight: 'Stricter: warns sooner if a garment feels slightly wide or long.',
+        fitHintNormal: 'Balanced: standard ±3 cm tolerance on width and length.',
+        fitHintOversize: 'More forgiving with wide cuts: great for boxy or oversized fits.',
+        ocrLangTitle: 'Default OCR language', ocrFast: 'ES + EN (fast)',
+        ocrHint: 'Use <strong>ES + EN</strong> if you are not scanning Chinese charts for faster processing.',
+        backupTitle: 'Backup (JSON)', exportBtn: 'Export backup', importBtn: 'Import backup',
+        backupHint: 'Download a <strong>.json</strong> file with your profiles, photos, measurements, and outfits.',
+        storageTitle: 'Storage & cache', clearCache: 'Clear cache', resetAll: 'Reset data',
+        storageHint: '<strong>Clear cache</strong> refreshes the app without deleting items. <strong>Reset data</strong> wipes all profiles and photos.',
+        myProfile: 'My profile', changePhoto: '📷 Change photo',
+        statGarments: 'Clothes', statSneakers: 'Sneakers', statAcc: 'Accessories', statOutfits: 'Outfits',
+        nameLbl: 'Name', heightLbl: 'Height (cm)', weightLbl: 'Weight (kg)', buildLbl: 'Build / Favorite fit',
+        editBaseMeasures: '📏 Edit base measurements →', saveProfile: 'Save profile', switchProfile: 'Switch profile',
+        back: '← Back', baseMeasures: 'Base measurements', copyHere: 'Copy here', copyFromPrefix: 'Copy from',
+        copiedFrom: 'Measurements copied from', saveMeasures: 'Save measurements', usedLabel: 'Used',
+        subLabels: {
+          tee_short: 'Short sleeve', tee_long: 'Long sleeve', hoodie_std: 'Hoodie', jacket_std: 'Jacket',
+          puffer_std: 'Puffer / Coat', bottom_long: 'Long pants', bottom_short: 'Shorts',
+          sneakers: 'Sneakers / Shoes', accessories: 'Accessories'
+        },
+        fields: { length: 'Length', chest: 'Chest', sleeve: 'Sleeve', shoulder: 'Shoulder', waist: 'Waist', rise: 'Rise', hem_long: 'Hem', hem_short: 'Leg' },
+        advice: {
+          small: 'Small', big: 'Big', short: 'Short', long: 'Long', tight: 'Tight',
+          dropShoulder: 'Drop shoulder', boxy: 'Boxy', sleeve: 'Short sleeve', exact: 'Exact', good: 'Good fit',
+          tWaistTight: (s) => `${s} tight at waist`, nWaistTight: 'Try checking the next size up.',
+          tWaistBig: (s) => `${s} loose at waist`, nWaistBig: 'Unless wearing a belt, check one size down.',
+          tBottomShort: (s) => `${s} is short`, nBottomShort: 'Check the next size up if you don’t want a cropped look.',
+          tBottomLong: (s) => `${s} is long`, nBottomLong: 'Good for baggy fit or hemming.',
+          tGood: (s) => `Good choice: ${s}`, nHighRise: 'Higher rise than your reference.', nMatches: 'Matches your reference well.',
+          tSmall: (s) => `${s} will run small`, nSmall: 'Narrow chest and short length.',
+          tTight: (s) => `${s} is narrow at chest`, nTight: 'Consider sizing up for a relaxed fit.',
+          tShortAll: (s) => `${s} is short`, nShortAll: 'Both length and sleeve are tight.',
+          tDrop: (s) => `Oversized fit: ${s}`, nDrop: 'Wider shoulder compensates shorter sleeve measurement.',
+          tBoxy: (s) => `Boxy fit: ${s}`, nBoxy: 'Good chest and sleeve, shorter length.',
+          tBig: (s) => `${s} will run big`, nBig: 'Extra width and length vs your reference.',
+          tShortLen: (s) => `${s} is slightly short`, nShortLen: 'Good chest width, higher hem.',
+          tShortSleeve: (s) => `Short sleeve on ${s}`, nShortSleeve: 'Body fits well, sleeve runs short.',
+          tExact: (s) => `Spot on: ${s}`, nExact: 'Matches your reference closely.', nGood: 'Reasonable differences vs your reference.'
+        }
+      },
+      fr: {
+        navWardrobe: 'Dressing', navSettings: 'Réglages',
+        catTee: 'T-shirt', catHoodie: 'Sweat', catBottom: 'Pantalon', typeLabel: 'Type :',
+        resultVs: 'Résultat vs', waitingData: 'En attente', enterVendor: 'Entrez les mesures du vendeur',
+        defaultNote: 'Comparé en mesures réelles (poitrine/taille à plat ou tour). Les épaules tombantes compensent la manche.',
+        vendorTable: 'Tableau du vendeur', ocrUpload: 'Importer photo / capture du tableau',
+        vendorSizeLbl: 'Taille vérifiée (optionnel, ex : S, M, L, XL, 2)', clearVendor: 'Effacer vendeur',
+        idealRef: 'Votre référence idéale', saveWithPhotoBtn: 'Enregistrer avec photo dans le dressing →',
+        subGarments: 'Vêtements', subSneakers: 'Sneakers', subOutfits: 'Tenues',
+        profiles: 'Profils', newProfile: '+ Nouveau profil', saveInWardrobe: 'Enregistrer dans le dressing', editing: 'Modification',
+        garmentName: 'Nom (doudoune, sweat, sneakers, accessoire...)', category: 'Catégorie',
+        sizeEuOpt: 'Pointure EU (optionnel)', noteOpt: 'Note / détail (optionnel)',
+        addChangePhoto: '🖼️ Ajouter / changer la photo (optionnel)', removePhoto: 'Retirer photo', cancel: 'Annuler', saveChanges: 'Enregistrer',
+        savedWardrobe: 'Dressing enregistré', searchPh: 'Rechercher vêtement, doudoune, sneaker...',
+        emptyWardrobe: 'Aucun vêtement enregistré pour ce profil.', noResults: 'Aucun résultat pour',
+        sneakersGallery: 'Collection de sneakers', addBtn: '+ Ajouter', emptySneakers: 'Aucune sneaker enregistrée pour ce profil.',
+        sizeEuShort: 'Pointure EU', noSize: 'Sans taille',
+        createOutfit: 'Créer une tenue', outfitName: 'Nom de la tenue', outfitTop: 'Haut (T-shirt / Sweat)',
+        outfitOuter: 'Couche sup. (optionnel : Doudoune / Veste)', outfitBottom: 'Bas (Pantalon / Short)',
+        outfitSneaker: 'Sneakers / Chaussures', outfitAcc: 'Accessoire (optionnel : Casquette / Montre...)',
+        preview: 'Aperçu', saveOutfit: 'Enregistrer la tenue', savedOutfits: 'Mes tenues enregistrées', emptyOutfits: 'Aucune tenue créée pour ce profil.',
+        useBtn: 'Utiliser', editBtn: 'Modifier',
+        language: 'Langue', themeTitle: 'Thème / Apparence', dark: 'Sombre', light: 'Clair',
+        accentLbl: 'Couleur d’accent (boutons et cartes)',
+        accentHint: 'Touchez une couleur ou <strong>+</strong> pour choisir librement. Le contraste s’adapte automatiquement.',
+        units: 'Unités', cm: 'Centimètres (CM)', inches: 'Pouces (IN)',
+        unitsHint: 'Stocké en cm pour plus de précision ; converti automatiquement en pouces à l’affichage.',
+        fitTitle: 'Coupe / Tolérance', fitTight: 'Ajusté', fitNormal: 'Normal', fitOversize: 'Oversize',
+        fitHintTight: 'Plus strict : avertit tôt si une pièce est un peu large ou longue.',
+        fitHintNormal: 'Équilibré : tolérance standard de ±3 cm en largeur et longueur.',
+        fitHintOversize: 'Plus tolérant avec les coupes amples : idéal pour le boxy/oversize.',
+        ocrLangTitle: 'Langue OCR par défaut', ocrFast: 'ES + EN (rapide)',
+        ocrHint: 'Utilisez <strong>ES + EN</strong> si vous ne scannez pas de tableaux chinois.',
+        backupTitle: 'Sauvegarde (JSON)', exportBtn: 'Exporter', importBtn: 'Importer',
+        backupHint: 'Téléchargez un fichier <strong>.json</strong> contenant vos profils, photos, mesures et tenues.',
+        storageTitle: 'Stockage et cache', clearCache: 'Vider le cache', resetAll: 'Tout effacer',
+        storageHint: '<strong>Vider le cache</strong> met à jour l’app sans supprimer vos pièces. <strong>Tout effacer</strong> supprime toutes les données.',
+        myProfile: 'Mon profil', changePhoto: '📷 Changer la photo',
+        statGarments: 'Vêtements', statSneakers: 'Sneakers', statAcc: 'Accessoires', statOutfits: 'Tenues',
+        nameLbl: 'Nom', heightLbl: 'Taille (cm)', weightLbl: 'Poids (kg)', buildLbl: 'Morphologie / Coupe',
+        editBaseMeasures: '📏 Modifier mesures de base →', saveProfile: 'Enregistrer profil', switchProfile: 'Changer de profil',
+        back: '← Retour', baseMeasures: 'Mesures de base', copyHere: 'Copier ici', copyFromPrefix: 'Copier depuis',
+        copiedFrom: 'Mesures copiées depuis', saveMeasures: 'Enregistrer mesures', usedLabel: 'Utilisé',
+        subLabels: {
+          tee_short: 'Manches courtes', tee_long: 'Manches longues', hoodie_std: 'Sweat', jacket_std: 'Veste',
+          puffer_std: 'Doudoune / Manteau', bottom_long: 'Pantalon long', bottom_short: 'Short',
+          sneakers: 'Sneakers / Chaussures', accessories: 'Accessoires'
+        },
+        fields: { length: 'Longueur', chest: 'Poitrine', sleeve: 'Manche', shoulder: 'Épaule', waist: 'Taille', rise: 'Fourche', hem_long: 'Bas', hem_short: 'Jambe' },
+        advice: {
+          small: 'Petite', big: 'Grande', short: 'Courte', long: 'Longue', tight: 'Étroite',
+          dropShoulder: 'Épaule tombante', boxy: 'Boxy', sleeve: 'Manche courte', exact: 'Parfaite', good: 'Bonne coupe',
+          tWaistTight: (s) => `${s} serrée à la taille`, nWaistTight: 'Regardez la taille au-dessus.',
+          tWaistBig: (s) => `${s} large à la taille`, nWaistBig: 'Sauf ceinture, regardez une taille en dessous.',
+          tBottomShort: (s) => `${s} est courte`, nBottomShort: 'Vérifiez la taille au-dessus.',
+          tBottomLong: (s) => `${s} est longue`, nBottomLong: 'Bien pour une coupe baggy ou ourlet.',
+          tGood: (s) => `Bon choix : ${s}`, nHighRise: 'Taille plus haute que votre référence.', nMatches: 'Correspond bien à votre référence.',
+          tSmall: (s) => `${s} taillera petit`, nSmall: 'Poitrine étroite et longueur courte.',
+          tTight: (s) => `${s} étroite à la poitrine`, nTight: 'Montez d’une taille pour plus d’aisance.',
+          tShortAll: (s) => `${s} courte en longueur et manche`, nShortAll: 'Serrée même en compensant l’épaule.',
+          tDrop: (s) => `Oversize : ${s}`, nDrop: 'L’épaule large compense la manche plus courte.',
+          tBoxy: (s) => `Coupe boxy : ${s}`, nBoxy: 'Bonne poitrine/manche, plus courte en longueur.',
+          tBig: (s) => `${s} taillera grand`, nBig: 'Largeur et longueur supérieures à votre référence.',
+          tShortLen: (s) => `${s} un peu courte`, nShortLen: 'Bonne largeur, ourlet plus haut.',
+          tShortSleeve: (s) => `Manche courte sur ${s}`, nShortSleeve: 'Bien au corps, manche juste.',
+          tExact: (s) => `Parfaite : ${s}`, nExact: 'Identique à votre référence.', nGood: 'Écarts raisonnables face à votre référence.'
+        }
+      }
+    };
+
+    const SUBTYPES = {
+      tee: [{ id: 'tee_short' }, { id: 'tee_long' }],
+      hoodie: [{ id: 'hoodie_std' }, { id: 'jacket_std' }, { id: 'puffer_std' }],
+      bottom: [{ id: 'bottom_long' }, { id: 'bottom_short' }]
+    };
+
+    const SUB_TO_CAT = {
+      tee_short: 'tee', tee_long: 'tee', hoodie_std: 'hoodie',
+      jacket_std: 'hoodie', puffer_std: 'hoodie', bottom_long: 'bottom', bottom_short: 'bottom'
+    };
+
+    const TOP_FIELDS = [
+      { key: 'length', words: ['length', 'len', 'largo', 'longitud', 'longueur', '衣长', '身长', '总长'] },
+      { key: 'chest', canHalve: true, words: ['chest', 'bust', 'p2p', 'pit', 'width', 'pecho', 'busto', 'poitrine', '胸围', '胸宽'] },
+      { key: 'sleeve', words: ['sleeve', 'slv', 'manga', 'manche', '袖长'] },
+      { key: 'shoulder', words: ['shoulder', 'shldr', 'hombro', 'épaule', 'epaule', '肩宽'] }
+    ];
+
+    const SCHEMA = {
+      tee_short: TOP_FIELDS, tee_long: TOP_FIELDS, hoodie_std: TOP_FIELDS, jacket_std: TOP_FIELDS, puffer_std: TOP_FIELDS,
+      bottom_long: [
+        { key: 'length', words: ['length', 'len', 'outseam', 'largo', 'longueur', '裤长', '总长'] },
+        { key: 'waist', canHalve: true, words: ['waist', 'wst', 'cintura', 'taille', '腰围'] },
+        { key: 'rise', words: ['rise', 'tiro', 'fourche', '前档', '档长'] },
+        { key: 'hem', words: ['hem', 'bajo', 'cuff', 'opening', 'bas', '脚口', '裤脚'] }
+      ],
+      bottom_short: [
+        { key: 'length', words: ['length', 'len', 'outseam', 'largo', 'longueur', '裤长', '总长'] },
+        { key: 'waist', canHalve: true, words: ['waist', 'wst', 'cintura', 'taille', '腰围'] },
+        { key: 'rise', words: ['rise', 'tiro', 'fourche', '前档', '档长'] },
+        { key: 'hem', words: ['hem', 'bajo', 'leg', 'thigh', 'opening', 'jambe', '脚口', '裤脚', '大腿'] }
+      ]
+    };
+
+    const DEFAULTS = {
+      tee_short:    { length: 69, chest: 53, sleeve: 21, shoulder: 47 },
+      tee_long:     { length: 70, chest: 53, sleeve: 62, shoulder: 47 },
+      hoodie_std:   { length: 69, chest: 57, sleeve: 62, shoulder: 51 },
+      jacket_std:   { length: 68, chest: 59, sleeve: 63, shoulder: 50 },
+      puffer_std:   { length: 70, chest: 61, sleeve: 64, shoulder: 52 },
+      bottom_long:  { length: 103, waist: 39, rise: 31, hem: 24 },
+      bottom_short: { length: 48, waist: 39, rise: 30, hem: 28 }
+    };
+
+    const DEFAULT_SETTINGS = { lang: 'es', theme: 'dark', accent: 'default', unit: 'cm', fitPref: 'normal', ocrLang: 'eng+spa+chi_sim' };
+    const TOP_SUBS = ['tee_short', 'tee_long', 'hoodie_std'];
+    const OUTER_SUBS = ['jacket_std', 'puffer_std'];
+    const UPPER_ALL_SUBS = [...TOP_SUBS, ...OUTER_SUBS];
+    const BOTTOM_SUBS = ['bottom_long', 'bottom_short'];
+    const NO_MEASURE_SUBS = ['sneakers', 'accessories'];
+    const CM_PER_IN = 2.54;
+
+    const createEmptyProfile = (name) => {
+      const ref = {};
+      const presets = { sneakers: [], accessories: [] };
+      Object.keys(DEFAULTS).forEach(k => { ref[k] = { ...DEFAULTS[k] }; presets[k] = []; });
+      return { name, avatar: null, height: '', weight: '', build: '', ref, presets, outfits: [] };
+    };
+
+    function ensureProfileStructure(p) {
+      if (!p.ref) p.ref = {};
+      if (!p.presets) p.presets = {};
+      if (!Array.isArray(p.outfits)) p.outfits = [];
+      if (p.avatar === undefined) p.avatar = null;
+      if (p.height === undefined) p.height = '';
+      if (p.weight === undefined) p.weight = '';
+      if (p.build === undefined) p.build = '';
+      Object.keys(DEFAULTS).forEach(k => {
+        if (!p.ref[k]) p.ref[k] = { ...DEFAULTS[k] };
+        if (!Array.isArray(p.presets[k])) p.presets[k] = [];
+      });
+      if (!Array.isArray(p.presets.sneakers)) p.presets.sneakers = [];
+      if (!Array.isArray(p.presets.accessories)) p.presets.accessories = [];
+      Object.keys(p.presets).forEach(sub => {
+        p.presets[sub].forEach((item, i) => {
+          if (!item.id) item.id = `${sub}_legacy_${i}_${Date.now()}`;
+        });
+      });
+    }
+
+    function loadDB() {
+      const saved = JSON.parse(localStorage.getItem('sizecheck_db_v4') || 'null');
+      if (saved && saved.profiles && Object.keys(saved.profiles).length) {
+        Object.values(saved.profiles).forEach(ensureProfileStructure);
+        saved.settings = { ...DEFAULT_SETTINGS, ...(saved.settings || {}) };
+        return saved;
+      }
+      const vendor = {};
+      Object.keys(DEFAULTS).forEach(k => vendor[k] = {});
+      return { activeId: 'p_default', profiles: { p_default: createEmptyProfile('Yo') }, vendor, settings: { ...DEFAULT_SETTINGS } };
+    }
+
+    let db = loadDB();
+    let activeCat = 'tee';
+    let activeSub = SUBTYPES.tee[0].id;
+    let parsedRows = [];
+    let pendingPhoto = null;
+    let pendingAvatar = null;
+    let editingTarget = null;
+    let wardrobeSearchQuery = '';
+    let modalDraftRef = {};
+
+    const curProfile = () => db.profiles[db.activeId];
+    const saveDB = () => localStorage.setItem('sizecheck_db_v4', JSON.stringify(db));
+    const t = () => I18N[db.settings.lang] || I18N.es;
+    const subLabel = (id) => t().subLabels[id] || id;
+    const fieldLabel = (sub, key) => {
+      const f = t().fields;
+      if (key === 'hem') return sub === 'bottom_short' ? f.hem_short : f.hem_long;
+      return f[key] || key;
+    };
+
+    function applyTranslations() {
+      const d = t();
+      document.documentElement.lang = db.settings.lang || 'es';
+      document.getElementById('navWardrobe').textContent = d.navWardrobe;
+      document.getElementById('navSettings').textContent = d.navSettings;
+      document.getElementById('tabCatTee').textContent = d.catTee;
+      document.getElementById('tabCatHoodie').textContent = d.catHoodie;
+      document.getElementById('tabCatBottom').textContent = d.catBottom;
+      document.getElementById('lblType').textContent = d.typeLabel;
+      document.getElementById('titleVendorTable').textContent = d.vendorTable;
+      document.getElementById('lblVendorSize').textContent = d.vendorSizeLbl;
+      document.getElementById('clearVendorBtn').textContent = d.clearVendor;
+      document.getElementById('lblIdealRefPrefix').textContent = d.idealRef;
+      document.getElementById('goWardrobeBtn').textContent = d.saveWithPhotoBtn;
+
+      document.getElementById('subtabPrendas').textContent = d.subGarments;
+      document.getElementById('subtabSneakers').textContent = d.subSneakers;
+      document.getElementById('subtabOutfits').textContent = d.subOutfits;
+      document.getElementById('titleProfiles').textContent = d.profiles;
+      document.getElementById('addProfileBtn').textContent = d.newProfile;
+      document.getElementById('lblGarmentName').textContent = d.garmentName;
+      document.getElementById('lblCategory').textContent = d.category;
+      const pLbl = document.getElementById('lblAddPhoto');
+      const pIn = pLbl.querySelector('input').outerHTML;
+      pLbl.innerHTML = `${d.addChangePhoto} ${pIn}`;
+      document.getElementById('garmentPhotoInput').addEventListener('change', handleGarmentPhotoChange);
+      document.getElementById('removePhotoBtn').textContent = d.removePhoto;
+      document.getElementById('cancelEditBtn').textContent = d.cancel;
+      document.getElementById('savePresetBtn').textContent = editingTarget ? d.saveChanges : d.saveInWardrobe;
+      document.getElementById('lblSavedWardrobe').textContent = d.savedWardrobe;
+      document.getElementById('wardrobeSearchInput').placeholder = d.searchPh;
+
+      document.getElementById('lblSneakersGallery').textContent = d.sneakersGallery;
+      document.getElementById('addSneakerQuickBtn').textContent = d.addBtn;
+
+      document.getElementById('lblCreateOutfit').textContent = d.createOutfit;
+      document.getElementById('lblOutfitName').textContent = d.outfitName;
+      document.getElementById('lblOutfitTop').textContent = d.outfitTop;
+      document.getElementById('lblOutfitOuter').textContent = d.outfitOuter;
+      document.getElementById('lblOutfitBottom').textContent = d.outfitBottom;
+      document.getElementById('lblOutfitSneaker').textContent = d.outfitSneaker;
+      document.getElementById('lblOutfitAccessory').textContent = d.outfitAcc;
+      document.getElementById('lblPreview').textContent = d.preview;
+      document.getElementById('saveOutfitBtn').textContent = d.saveOutfit;
+      document.getElementById('lblSavedOutfits').textContent = d.savedOutfits;
+
+      document.getElementById('titleLanguage').textContent = d.language;
+      document.getElementById('titleTheme').textContent = d.themeTitle;
+      document.getElementById('lblDark').textContent = d.dark;
+      document.getElementById('lblLight').textContent = d.light;
+      document.getElementById('lblAccentColor').textContent = d.accentLbl;
+      document.getElementById('hintAccent').innerHTML = d.accentHint;
+      document.getElementById('titleUnits').textContent = d.units;
+      document.getElementById('btnUnitCm').textContent = d.cm;
+      document.getElementById('btnUnitIn').textContent = d.inches;
+      document.getElementById('hintUnits').textContent = d.unitsHint;
+      document.getElementById('titleFit').textContent = d.fitTitle;
+      document.getElementById('btnFitTight').textContent = d.fitTight;
+      document.getElementById('btnFitNormal').textContent = d.fitNormal;
+      document.getElementById('btnFitOversize').textContent = d.fitOversize;
+      document.getElementById('titleOcrLang').textContent = d.ocrLangTitle;
+      document.getElementById('btnOcrFast').textContent = d.ocrFast;
+      document.getElementById('hintOcr').innerHTML = d.ocrHint;
+      document.getElementById('titleBackup').textContent = d.backupTitle;
+      document.getElementById('exportJsonBtn').textContent = d.exportBtn;
+      const impLabel = document.getElementById('importJsonLabel');
+      const impInput = impLabel.querySelector('input').outerHTML;
+      impLabel.innerHTML = `${d.importBtn} ${impInput}`;
+      document.getElementById('importJsonInput').addEventListener('change', handleImportJson);
+      document.getElementById('hintBackup').innerHTML = d.backupHint;
+      document.getElementById('titleStorage').textContent = d.storageTitle;
+      document.getElementById('clearCacheBtn').textContent = d.clearCache;
+      document.getElementById('resetAllBtn').textContent = d.resetAll;
+      document.getElementById('hintStorage').innerHTML = d.storageHint;
+
+      document.getElementById('profileModalTitle').textContent = d.myProfile;
+      const avLabel = document.getElementById('lblChangeAvatar');
+      const avInput = avLabel.querySelector('input').outerHTML;
+      avLabel.innerHTML = `${d.changePhoto} ${avInput}`;
+      document.getElementById('profileAvatarInput').addEventListener('change', handleAvatarChange);
+      document.getElementById('removeAvatarBtn').textContent = d.removePhoto;
+      document.getElementById('lblStatGarments').textContent = d.statGarments;
+      document.getElementById('lblStatSneakers').textContent = d.statSneakers;
+      document.getElementById('lblStatAcc').textContent = d.statAcc;
+      document.getElementById('lblStatOutfits').textContent = d.statOutfits;
+      document.getElementById('lblProfileName').textContent = d.nameLbl;
+      document.getElementById('lblHeight').textContent = d.heightLbl;
+      document.getElementById('lblWeight').textContent = d.weightLbl;
+      document.getElementById('lblBuild').textContent = d.buildLbl;
+      document.getElementById('openMeasuresModalBtn').textContent = d.editBaseMeasures;
+      document.getElementById('saveProfileModalBtn').textContent = d.saveProfile;
+      document.getElementById('titleSwitchProfile').textContent = d.switchProfile;
+      document.getElementById('modalAddProfileBtn').textContent = d.newProfile;
+      document.getElementById('backToProfileBtn').textContent = d.back;
+      document.getElementById('measuresModalTitle').textContent = d.baseMeasures;
+      document.getElementById('lblMeasuresCat').textContent = d.category;
+      document.getElementById('modalCopyMeasuresBtn').textContent = d.copyHere;
+      document.getElementById('saveMeasuresModalBtn').textContent = d.saveMeasures;
+
+      updateOcrUploadLabel();
+      renderInputs();
+      renderWardrobeSelect();
+      renderAllPresets();
+      renderSneakersGallery();
+      renderOutfitBuilder();
+      renderOutfitsList();
+      renderSettingsUI();
+    }
+
+    function getContrastText(hex) {
+      const clean = hex.replace('#', '');
+      if (clean.length !== 6) return '#0a0a0a';
+      const r = parseInt(clean.substring(0, 2), 16);
+      const g = parseInt(clean.substring(2, 4), 16);
+      const b = parseInt(clean.substring(4, 6), 16);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance > 0.58 ? '#0a0a0a' : '#ffffff';
+    }
+
+    function unitLabel() { return db.settings.unit === 'in' ? 'in' : 'cm'; }
+
+    function cmToDisplay(cmVal) {
+      if (cmVal === '' || cmVal === null || cmVal === undefined || isNaN(parseFloat(cmVal))) return '';
+      const n = parseFloat(cmVal);
+      return db.settings.unit === 'in' ? Math.round((n / CM_PER_IN) * 10) / 10 : Math.round(n * 10) / 10;
+    }
+
+    function displayToCm(dispVal) {
+      if (dispVal === '' || dispVal === null || dispVal === undefined) return '';
+      const n = parseFloat(dispVal);
+      if (isNaN(n)) return '';
+      return db.settings.unit === 'in' ? String(Math.round((n * CM_PER_IN) * 10) / 10) : String(n);
+    }
+
+    function formatDiff(dCm) {
+      const val = db.settings.unit === 'in' ? dCm / CM_PER_IN : dCm;
+      const rounded = Math.round(val * 10) / 10;
+      if (rounded === 0) return `0 ${unitLabel()}`;
+      return (rounded > 0 ? '+' : '') + rounded + ` ${unitLabel()}`;
+    }
+
+    function applyTheme() {
+      const isLight = db.settings.theme === 'light';
+      document.body.classList.toggle('theme-light', isLight);
+
+      const accent = db.settings.accent || 'default';
+      if (accent === 'default') {
+        document.body.style.removeProperty('--accent');
+        document.body.style.removeProperty('--accent-text');
+      } else {
+        document.body.style.setProperty('--accent', accent);
+        document.body.style.setProperty('--accent-text', getContrastText(accent));
+      }
+
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', isLight ? '#f4f4f5' : '#0a0a0a');
+    }
+
+    function updateOcrUploadLabel() {
+      const el = document.getElementById('ocrUploadLabel');
+      const langText = db.settings.ocrLang === 'eng+spa' ? 'ES / EN' : 'ES / EN / 中文';
+      const inputHtml = el.querySelector('input').outerHTML;
+      el.innerHTML = `📷 ${t().ocrUpload} (${langText}) ${inputHtml}`;
+      document.getElementById('ocrInput').addEventListener('change', handleOcrInput);
+    }
+
+    function renderSettingsUI() {
+      applyTheme();
+      document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === db.settings.lang));
+      document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === db.settings.theme));
+      document.querySelectorAll('[data-unit]').forEach(b => b.classList.toggle('active', b.dataset.unit === db.settings.unit));
+      document.querySelectorAll('[data-fit]').forEach(b => b.classList.toggle('active', b.dataset.fit === db.settings.fitPref));
+      document.querySelectorAll('[data-ocr-lang]').forEach(b => b.classList.toggle('active', b.dataset.ocrLang === db.settings.ocrLang));
+
+      const currentAccent = db.settings.accent || 'default';
+      document.querySelectorAll('#accentPalette .color-swatch').forEach(sw => {
+        sw.classList.toggle('active', sw.dataset.accent.toLowerCase() === currentAccent.toLowerCase());
+      });
+      if (currentAccent !== 'default' && currentAccent.startsWith('#')) {
+        document.getElementById('customAccentInput').value = currentAccent;
+      }
+
+      const d = t();
+      const fitHints = { tight: d.fitHintTight, normal: d.fitHintNormal, oversize: d.fitHintOversize };
+      document.getElementById('fitPrefHint').textContent = fitHints[db.settings.fitPref] || d.fitHintNormal;
+      updateStorageMeter();
+    }
+
+    function updateStorageMeter() {
+      let bytes = 0;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+        }
+      } catch (_) {}
+      const limitBytes = 5 * 1024 * 1024;
+      const kb = bytes / 1024;
+      const pct = Math.min(100, Math.round((bytes / limitBytes) * 100));
+      const label = kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB / ~5 MB` : `${kb.toFixed(0)} KB / ~5 MB`;
+      document.getElementById('storageText').textContent = `${t().usedLabel}: ${label}`;
+      document.getElementById('storagePct').textContent = `${pct}%`;
+      document.getElementById('storageFill').style.width = `${Math.max(pct, bytes > 0 ? 2 : 0)}%`;
+    }
+
+    function ensureSubKey(obj, sub, fallback) { if (!obj[sub]) obj[sub] = fallback; }
+
+    function getAllProfileItems(profile) {
+      const map = new Map();
+      Object.keys(t().subLabels).forEach(sub => {
+        (profile.presets[sub] || []).forEach(item => map.set(item.id, { ...item, sub }));
+      });
+      return map;
+    }
+
+    function getProfileInitial(name) { return (name || 'Y').trim().charAt(0).toUpperCase() || 'Y'; }
+
+    function renderAvatarContent(el, avatar, name) {
+      if (avatar) el.innerHTML = `<img src="${avatar}" alt="${name}" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
+      else el.textContent = getProfileInitial(name);
+    }
+
+    function handleExportJson() {
+      try {
+        const json = JSON.stringify(db, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `size-check-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (_) { alert('Error exporting backup.'); }
+    }
+
+    function handleImportJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || !parsed.profiles || typeof parsed.profiles !== 'object') { alert('Invalid backup file.'); return; }
+          if (!confirm('¿Restaurar esta copia de seguridad? Sustituirá los datos actuales.')) return;
+          Object.values(parsed.profiles).forEach(ensureProfileStructure);
+          parsed.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+          if (!parsed.activeId || !parsed.profiles[parsed.activeId]) parsed.activeId = Object.keys(parsed.profiles)[0];
+          db = parsed;
+          saveDB();
+          applyTranslations();
+          alert('Backup restored!');
+        } catch (_) { alert('Could not read JSON file.'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function openProfileModal() {
+      const p = curProfile();
+      pendingAvatar = p.avatar || null;
+      document.getElementById('modalProfileName').value = p.name || '';
+      document.getElementById('modalProfileHeight').value = p.height || '';
+      document.getElementById('modalProfileWeight').value = p.weight || '';
+      document.getElementById('modalProfileBuild').value = p.build || '';
+      renderAvatarContent(document.getElementById('modalAvatarPreview'), pendingAvatar, p.name);
+      document.getElementById('removeAvatarBtn').style.display = pendingAvatar ? 'inline-block' : 'none';
+
+      const prendasCount = ['tee_short', 'tee_long', 'hoodie_std', 'jacket_std', 'puffer_std', 'bottom_long', 'bottom_short']
+        .reduce((acc, k) => acc + ((p.presets[k] || []).length), 0);
+      document.getElementById('statPrendas').textContent = prendasCount;
+      document.getElementById('statSneakers').textContent = (p.presets.sneakers || []).length;
+      document.getElementById('statAcc').textContent = (p.presets.accessories || []).length;
+      document.getElementById('statOutfits').textContent = (p.outfits || []).length;
+
+      renderModalProfilesList();
+      document.getElementById('profileModal').classList.add('open');
+    }
+
+    function closeProfileModal() { document.getElementById('profileModal').classList.remove('open'); }
+
+    async function handleAvatarChange(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      pendingAvatar = await compressPhoto(file, 180);
+      renderAvatarContent(document.getElementById('modalAvatarPreview'), pendingAvatar, document.getElementById('modalProfileName').value);
+      document.getElementById('removeAvatarBtn').style.display = pendingAvatar ? 'inline-block' : 'none';
+      e.target.value = '';
+    }
+
+    async function handleGarmentPhotoChange(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      pendingPhoto = await compressPhoto(file);
+      if (pendingPhoto) {
+        document.getElementById('photoPreviewImg').src = pendingPhoto;
+        document.getElementById('photoPreviewWrap').style.display = 'flex';
+      }
+      e.target.value = '';
+    }
+
+    function openMeasuresModal() {
+      const p = curProfile();
+      modalDraftRef = JSON.parse(JSON.stringify(p.ref || {}));
+      document.getElementById('measuresProfileName').textContent = p.name;
+      renderModalMeasuresSelect();
+      document.getElementById('profileModal').classList.remove('open');
+      document.getElementById('measuresModal').classList.add('open');
+    }
+
+    function closeMeasuresModal() { document.getElementById('measuresModal').classList.remove('open'); }
+
+    function renderModalMeasuresSelect() {
+      const sel = document.getElementById('modalMeasuresSubSelect');
+      sel.innerHTML = Object.keys(SUB_TO_CAT).map(id => `<option value="${id}">${subLabel(id)}</option>`).join('');
+      sel.value = activeSub;
+      renderModalMeasuresInputs(sel.value);
+    }
+
+    function renderModalCopyFromSelect(targetSub) {
+      const sel = document.getElementById('modalCopyFromSelect');
+      const group = BOTTOM_SUBS.includes(targetSub) ? BOTTOM_SUBS : UPPER_ALL_SUBS;
+      sel.innerHTML = group.filter(id => id !== targetSub).map(id =>
+        `<option value="${id}">${t().copyFromPrefix}: ${subLabel(id)}</option>`
+      ).join('');
+    }
+
+    function renderModalMeasuresInputs(sub) {
+      const fields = SCHEMA[sub];
+      const source = modalDraftRef[sub] || curProfile().ref[sub] || DEFAULTS[sub];
+      const u = unitLabel();
+      document.getElementById('modalMeasuresInputs').innerHTML = fields.map(f => `
+        <div class="field" style="margin-bottom:0;">
+          <label for="mm_${f.key}">${fieldLabel(sub, f.key)} (${u})</label>
+          <input type="number" step="0.5" id="mm_${f.key}" value="${cmToDisplay(source[f.key])}" placeholder="—" />
+        </div>
+      `).join('');
+      fields.forEach(f => {
+        document.getElementById(`mm_${f.key}`).addEventListener('input', (e) => {
+          if (!modalDraftRef[sub]) modalDraftRef[sub] = { ...(curProfile().ref[sub] || DEFAULTS[sub]) };
+          modalDraftRef[sub][f.key] = displayToCm(e.target.value);
+        });
+      });
+      renderModalCopyFromSelect(sub);
+      const fb = document.getElementById('modalCopyFeedback');
+      fb.style.display = 'none';
+      fb.textContent = '';
+    }
+
+    function renderModalProfilesList() {
+      const container = document.getElementById('modalProfilesList');
+      container.innerHTML = Object.entries(db.profiles).map(([id, p]) => {
+        const isActive = id === db.activeId;
+        const avatarHtml = p.avatar
+          ? `<img class="profile-row-avatar" src="${p.avatar}" alt="${p.name}" />`
+          : `<div class="profile-row-avatar">${getProfileInitial(p.name)}</div>`;
+        const metaParts = [];
+        if (p.height) metaParts.push(`${p.height} cm`);
+        if (p.weight) metaParts.push(`${p.weight} kg`);
+        const metaText = metaParts.length ? metaParts.join(' · ') : `${Object.values(p.presets || {}).reduce((a, r) => a + r.length, 0)} item(s)`;
+        return `
+          <div class="profile-row ${isActive ? 'active' : ''}">
+            <div class="profile-row-left" onclick="window.switchProfileFromModal('${id}')">
+              ${avatarHtml}
+              <div><strong>${p.name}</strong><small>${metaText}</small></div>
+            </div>
+            <div class="preset-actions">
+              ${!isActive ? `<button type="button" class="mini-btn" onclick="window.switchProfileFromModal('${id}')">${t().useBtn}</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.switchProfileFromModal = (id) => { window.selectProfile(id); openProfileModal(); };
+
+    function switchView(viewName) {
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${viewName}`));
+      document.querySelectorAll('[data-view]').forEach(btn => btn.classList.toggle('active', btn.dataset.view === viewName));
+      if (viewName === 'menu') {
+        renderProfilesList(); renderWardrobeSelect(); renderAllPresets(); renderSneakersGallery(); renderOutfitBuilder(); renderOutfitsList();
+      } else if (viewName === 'settings') renderSettingsUI();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function switchMenuSubview(subName) {
+      document.querySelectorAll('.subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.subview === subName));
+      document.querySelectorAll('.subview').forEach(v => v.classList.toggle('active', v.id === `subview-${subName}`));
+      if (subName === 'sneakers') renderSneakersGallery();
+      else if (subName === 'outfits') { renderOutfitBuilder(); renderOutfitsList(); }
+    }
+
+    function renderSubtypeSelect() {
+      const sel = document.getElementById('subtypeSelect');
+      sel.innerHTML = SUBTYPES[activeCat].map(s => `<option value="${s.id}" ${s.id === activeSub ? 'selected' : ''}>${subLabel(s.id)}</option>`).join('');
+    }
+
+    function renderWardrobeSelect() {
+      const sel = document.getElementById('wardrobeSubSelect');
+      sel.innerHTML = Object.keys(t().subLabels).map(id =>
+        `<option value="${id}" ${id === (editingTarget ? editingTarget.sub : activeSub) ? 'selected' : ''}>${subLabel(id)}</option>`
+      ).join('');
+      toggleExtraField();
+    }
+
+    function toggleExtraField() {
+      const val = document.getElementById('wardrobeSubSelect').value;
+      const wrap = document.getElementById('sneakerSizeWrap');
+      const label = document.getElementById('extraFieldLabel');
+      const input = document.getElementById('sneakerSizeInput');
+      const editMeasuresWrap = document.getElementById('editMeasuresWrap');
+
+      if (val === 'sneakers') {
+        wrap.style.display = 'block'; label.textContent = t().sizeEuOpt; input.placeholder = '42'; editMeasuresWrap.style.display = 'none';
+      } else if (val === 'accessories') {
+        wrap.style.display = 'block'; label.textContent = t().noteOpt; input.placeholder = 'Black / Silver...'; editMeasuresWrap.style.display = 'none';
+      } else {
+        wrap.style.display = 'none';
+        if (editingTarget) renderEditMeasures(val);
+        else editMeasuresWrap.style.display = 'none';
+      }
+    }
+
+    function renderEditMeasures(sub, valuesObj = null) {
+      const wrap = document.getElementById('editMeasuresWrap');
+      if (NO_MEASURE_SUBS.includes(sub)) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
+      const fields = SCHEMA[sub];
+      const source = valuesObj || curProfile().ref[sub] || DEFAULTS[sub];
+      wrap.style.display = 'grid';
+      wrap.innerHTML = fields.map(f => `
+        <div class="field" style="margin-bottom:0;">
+          <label for="em_${f.key}">${fieldLabel(sub, f.key)} (${unitLabel()})</label>
+          <input type="number" step="0.5" id="em_${f.key}" value="${cmToDisplay(source[f.key])}" placeholder="—" />
+        </div>
+      `).join('');
+    }
+
+    function resetWardrobeForm() {
+      editingTarget = null; pendingPhoto = null;
+      document.getElementById('refName').value = '';
+      document.getElementById('sneakerSizeInput').value = '';
+      document.getElementById('photoPreviewWrap').style.display = 'none';
+      document.getElementById('photoPreviewImg').src = '';
+      document.getElementById('editMeasuresWrap').style.display = 'none';
+      document.getElementById('editMeasuresWrap').innerHTML = '';
+      document.getElementById('savePresetBtn').textContent = t().saveInWardrobe;
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      document.getElementById('wardrobeFormTitle').innerHTML = `${t().saveInWardrobe} (<span id="wardrobeProfileName">${curProfile().name}</span>)`;
+      renderWardrobeSelect();
+    }
+
+    function updateProfileLabels() {
+      const p = curProfile();
+      const name = p.name;
+      document.getElementById('headerProfileName').textContent = name;
+      renderAvatarContent(document.getElementById('headerAvatar'), p.avatar, name);
+      document.getElementById('refProfileName').textContent = name;
+      const wp = document.getElementById('wardrobeProfileName');
+      if (wp) wp.textContent = name;
+      document.getElementById('outfitProfileName').textContent = name;
+      document.getElementById('refCatName').textContent = subLabel(activeSub);
+      document.getElementById('summaryTitle').textContent = `${t().resultVs} ${name}`;
+    }
+
+    function renderProfilesList() {
+      const container = document.getElementById('profilesList');
+      const entries = Object.entries(db.profiles);
+      container.innerHTML = entries.map(([id, p]) => {
+        const totalSaved = Object.values(p.presets || {}).reduce((acc, arr) => acc + arr.length, 0);
+        const totalOutfits = (p.outfits || []).length;
+        const isActive = id === db.activeId;
+        const avatarHtml = p.avatar
+          ? `<img class="profile-row-avatar" src="${p.avatar}" alt="${p.name}" />`
+          : `<div class="profile-row-avatar">${getProfileInitial(p.name)}</div>`;
+        return `
+          <div class="profile-row ${isActive ? 'active' : ''}">
+            <div class="profile-row-left" onclick="window.selectProfile('${id}')">
+              ${avatarHtml}
+              <div><strong>${p.name}</strong><small>${totalSaved} item(s) · ${totalOutfits} outfit(s)</small></div>
+            </div>
+            <div class="preset-actions">
+              ${!isActive ? `<button type="button" class="mini-btn" onclick="window.selectProfile('${id}')">${t().useBtn}</button>` : ''}
+              ${entries.length > 1 ? `<button type="button" class="mini-btn" onclick="window.deleteProfile('${id}')">✕</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.selectProfile = (id) => {
+      db.activeId = id; resetWardrobeForm(); saveDB();
+      renderInputs(); renderProfilesList(); renderAllPresets(); renderSneakersGallery(); renderOutfitBuilder(); renderOutfitsList();
+    };
+
+    window.deleteProfile = (id) => {
+      if (Object.keys(db.profiles).length <= 1) return;
+      if (!confirm(`Delete profile "${db.profiles[id].name}"?`)) return;
+      delete db.profiles[id];
+      if (db.activeId === id) db.activeId = Object.keys(db.profiles)[0];
+      resetWardrobeForm(); saveDB();
+      renderInputs(); renderProfilesList(); renderAllPresets(); renderSneakersGallery(); renderOutfitBuilder(); renderOutfitsList();
+    };
+
+    function renderInputs() {
+      const fields = SCHEMA[activeSub];
+      const profile = curProfile();
+      ensureSubKey(profile.ref, activeSub, { ...DEFAULTS[activeSub] });
+      ensureSubKey(profile.presets, activeSub, []);
+      ensureSubKey(db.vendor, activeSub, {});
+
+      const u = unitLabel();
+      document.getElementById('vendorInputs').innerHTML = fields.map(f => `
+        <div class="field">
+          <label for="v_${f.key}">${fieldLabel(activeSub, f.key)} (${u})</label>
+          <input type="number" step="0.5" id="v_${f.key}" value="${cmToDisplay(db.vendor[activeSub][f.key])}" placeholder="—" />
+        </div>
+      `).join('');
+
+      document.getElementById('refInputs').innerHTML = fields.map(f => `
+        <div class="field">
+          <label for="r_${f.key}">${fieldLabel(activeSub, f.key)} (${u})</label>
+          <input type="number" step="0.5" id="r_${f.key}" value="${cmToDisplay(profile.ref[activeSub][f.key])}" placeholder="—" />
+        </div>
+      `).join('');
+
+      fields.forEach(f => {
+        document.getElementById(`v_${f.key}`).addEventListener('input', (e) => {
+          db.vendor[activeSub][f.key] = displayToCm(e.target.value); saveDB(); updateComparison();
+        });
+        document.getElementById(`r_${f.key}`).addEventListener('input', (e) => {
+          curProfile().ref[activeSub][f.key] = displayToCm(e.target.value); saveDB(); updateComparison();
+        });
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === activeCat));
+      renderSubtypeSelect();
+      updateProfileLabels();
+      updateComparison();
+    }
+
+    function buildAdvice(sub, diffs, vLabel) {
+      const a = t().advice;
+      const target = vLabel ? vLabel : (db.settings.lang === 'es' ? 'esta talla' : db.settings.lang === 'fr' ? 'cette taille' : 'this size');
+      const { length: dLen, chest: dChest, sleeve: dSleeve, shoulder: dShoulder, waist: dWaist, rise: dRise } = diffs;
+      const pref = db.settings.fitPref || 'normal';
+      const wideChestLim = pref === 'tight' ? 2.5 : pref === 'oversize' ? 6.5 : 4;
+      const longLenLim   = pref === 'tight' ? 2.5 : pref === 'oversize' ? 6.5 : 4.5;
+      const tightLim     = pref === 'tight' ? -4  : pref === 'oversize' ? -2  : -3;
+      const perfectLim   = pref === 'tight' ? 1.5 : pref === 'oversize' ? 3   : 2;
+
+      const isDropShoulder = dShoulder !== undefined && dShoulder >= 4;
+      const effSleeve = (dSleeve !== undefined && dShoulder !== undefined && dShoulder > 0) ? dSleeve + (dShoulder / 2) : dSleeve;
+
+      if (sub.startsWith('bottom')) {
+        if (dWaist !== undefined && dWaist <= tightLim) return { badge: a.small, title: a.tWaistTight(target), note: a.nWaistTight };
+        if (dWaist !== undefined && dWaist >= wideChestLim) return { badge: a.big, title: a.tWaistBig(target), note: a.nWaistBig };
+        if (dLen !== undefined && dLen <= -4) return { badge: a.short, title: a.tBottomShort(target), note: a.nBottomShort };
+        if (dLen !== undefined && dLen >= longLenLim + 0.5) return { badge: a.long, title: a.tBottomLong(target), note: a.nBottomLong };
+        return { badge: a.good, title: a.tGood(target), note: dRise !== undefined && dRise >= 3 ? a.nHighRise : a.nMatches };
+      }
+
+      const tightChest = dChest !== undefined && dChest <= tightLim;
+      const wideChest = dChest !== undefined && dChest >= wideChestLim;
+      const shortLen = dLen !== undefined && dLen <= -3.5;
+      const longLen = dLen !== undefined && dLen >= longLenLim;
+      const realShortSleeve = effSleeve !== undefined && effSleeve <= -4;
+
+      if (tightChest && shortLen) return { badge: a.small, title: a.tSmall(target), note: a.nSmall };
+      if (tightChest) return { badge: a.tight, title: a.tTight(target), note: a.nTight };
+      if (realShortSleeve && shortLen) return { badge: a.short, title: a.tShortAll(target), note: a.nShortAll };
+      if (isDropShoulder && !shortLen && !realShortSleeve) return { badge: a.dropShoulder, title: a.tDrop(target), note: a.nDrop };
+      if (isDropShoulder && shortLen && !realShortSleeve) return { badge: a.boxy, title: a.tBoxy(target), note: a.nBoxy };
+      if (wideChest && longLen) return { badge: a.big, title: a.tBig(target), note: a.nBig };
+      if (shortLen) return { badge: a.short, title: a.tShortLen(target), note: a.nShortLen };
+      if (realShortSleeve) return { badge: a.sleeve, title: a.tShortSleeve(target), note: a.nShortSleeve };
+
+      const maxMain = Math.max(Math.abs(dLen || 0), Math.abs(dChest || 0));
+      if (maxMain <= perfectLim) return { badge: a.exact, title: a.tExact(target), note: a.nExact };
+      return { badge: a.good, title: a.tGood(target), note: a.nGood };
+    }
+
+    function updateComparison() {
+      const fields = SCHEMA[activeSub];
+      const profile = curProfile();
+      const diffGrid = document.getElementById('diffGrid');
+      const verdictEl = document.getElementById('verdictText');
+      const noteEl = document.getElementById('verdictNote');
+      const statusBadge = document.getElementById('statusBadge');
+
+      let compared = 0;
+      let autoHalvedNotes = [];
+      const diffs = {};
+
+      diffGrid.innerHTML = fields.map(f => {
+        let v = parseFloat(db.vendor[activeSub][f.key]);
+        let r = parseFloat(profile.ref[activeSub][f.key]);
+        if (isNaN(v) || isNaN(r)) return `<div class="diff-item"><small>${fieldLabel(activeSub, f.key)}</small><strong>—</strong></div>`;
+        let halvedTag = '';
+        if (f.canHalve) {
+          if (v > r * 1.6) { v = v / 2; halvedTag = ' (÷2)'; autoHalvedNotes.push(`${fieldLabel(activeSub, f.key)}: ${cmToDisplay(v)} ${unitLabel()}`); }
+          else if (r > v * 1.6) { r = r / 2; halvedTag = ' (ref ÷2)'; }
+        }
+        const d = v - r;
+        diffs[f.key] = d;
+        compared++;
+        return `<div class="diff-item"><small>${fieldLabel(activeSub, f.key)}${halvedTag}</small><strong>${formatDiff(d)}</strong></div>`;
+      }).join('');
+
+      if (!compared) {
+        statusBadge.textContent = t().waitingData;
+        verdictEl.textContent = t().enterVendor;
+        noteEl.textContent = t().defaultNote;
+      } else {
+        const vLabel = (document.getElementById('vendorLabel')?.value || '').trim();
+        const advice = buildAdvice(activeSub, diffs, vLabel);
+        statusBadge.textContent = advice.badge;
+        verdictEl.textContent = advice.title;
+        noteEl.textContent = autoHalvedNotes.length ? `${advice.note} (${autoHalvedNotes.join(' · ')})` : advice.note;
+      }
+    }
+
+    function renderAllPresets() {
+      const list = document.getElementById('presetList');
+      const profile = curProfile();
+      const all = [];
+      Object.keys(t().subLabels).forEach(sub => {
+        (profile.presets[sub] || []).forEach((item, idx) => all.push({ sub, idx, item }));
+      });
+      document.getElementById('wardrobeCount').textContent = all.length;
+
+      const q = wardrobeSearchQuery.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').style.display = q ? 'block' : 'none';
+      const filtered = q ? all.filter(({ sub, item }) =>
+        (item.name || '').toLowerCase().includes(q) || subLabel(sub).toLowerCase().includes(q) || (item.size || '').toLowerCase().includes(q)
+      ) : all;
+
+      if (!all.length) { list.className = 'empty'; list.innerHTML = t().emptyWardrobe; return; }
+      if (!filtered.length) { list.className = 'empty'; list.innerHTML = `${t().noResults} "${wardrobeSearchQuery}".`; return; }
+
+      list.className = '';
+      list.innerHTML = filtered.map(({ sub, idx, item }) => {
+        const noMeasures = NO_MEASURE_SUBS.includes(sub);
+        let summary = sub === 'sneakers'
+          ? (item.size ? `${t().sizeEuShort} ${item.size}` : t().noSize)
+          : sub === 'accessories'
+            ? (item.size || subLabel('accessories'))
+            : SCHEMA[sub].filter(f => item.values && item.values[f.key] !== '' && item.values[f.key] !== undefined)
+                .map(f => `${fieldLabel(sub, f.key)} ${cmToDisplay(item.values[f.key])}`).join(' · ');
+
+        const fallbackEmoji = sub === 'sneakers' ? '👟' : sub === 'accessories' ? '🧢' : sub.startsWith('bottom') ? '👖' : (sub === 'jacket_std' || sub === 'puffer_std') ? '🧥' : '👕';
+        const thumbHtml = item.photo ? `<img class="preset-thumb" src="${item.photo}" alt="${item.name}" />` : `<div class="preset-thumb">${fallbackEmoji}</div>`;
+
+        return `
+          <div class="preset-item">
+            <div class="preset-left" onclick="${noMeasures ? '' : `window.loadPreset('${sub}', ${idx})`}" style="${noMeasures ? 'cursor:default;' : ''}">
+              ${thumbHtml}
+              <div class="preset-info"><strong>${item.name}</strong><small>${subLabel(sub)}</small><small>${summary}</small></div>
+            </div>
+            <div class="preset-actions">
+              ${!noMeasures ? `<button type="button" class="mini-btn" onclick="window.loadPreset('${sub}', ${idx})">${t().useBtn}</button>` : ''}
+              <button type="button" class="mini-btn" onclick="window.editPreset('${sub}', ${idx})">${t().editBtn}</button>
+              <button type="button" class="mini-btn" onclick="window.deletePreset('${sub}', ${idx})">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSneakersGallery() {
+      const container = document.getElementById('sneakersGalleryList');
+      const items = curProfile().presets.sneakers || [];
+      document.getElementById('sneakersGalleryCount').textContent = items.length;
+      if (!items.length) { container.className = 'empty'; container.innerHTML = t().emptySneakers; return; }
+
+      container.className = 'sneakers-grid';
+      container.innerHTML = items.map((item, idx) => `
+        <div class="sneaker-card">
+          <div class="sneaker-media">${item.photo ? `<img src="${item.photo}" alt="${item.name}" />` : '<span>👟</span>'}</div>
+          <div class="sneaker-body">
+            <p class="sneaker-name">${item.name}</p>
+            <p class="sneaker-size">${item.size ? `${t().sizeEuShort} ${item.size}` : t().noSize}</p>
+            <div class="sneaker-actions">
+              <button type="button" class="mini-btn" onclick="window.editSneakerFromGallery(${idx})">${t().editBtn}</button>
+              <button type="button" class="mini-btn" onclick="window.deletePreset('sneakers', ${idx})">✕</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.editSneakerFromGallery = (idx) => { switchMenuSubview('prendas'); window.editPreset('sneakers', idx); };
+
+    window.editPreset = (sub, idx) => {
+      const item = curProfile().presets[sub]?.[idx];
+      if (!item) return;
+      editingTarget = { sub, idx, id: item.id };
+      pendingPhoto = item.photo || null;
+      document.getElementById('wardrobeFormTitle').textContent = `${t().editing}: ${item.name}`;
+      document.getElementById('refName').value = item.name || '';
+      document.getElementById('wardrobeSubSelect').value = sub;
+      document.getElementById('savePresetBtn').textContent = t().saveChanges;
+      document.getElementById('cancelEditBtn').style.display = 'block';
+      if (pendingPhoto) {
+        document.getElementById('photoPreviewImg').src = pendingPhoto;
+        document.getElementById('photoPreviewWrap').style.display = 'flex';
+      } else {
+        document.getElementById('photoPreviewWrap').style.display = 'none';
+        document.getElementById('photoPreviewImg').src = '';
+      }
+      toggleExtraField();
+      if (NO_MEASURE_SUBS.includes(sub)) document.getElementById('sneakerSizeInput').value = item.size || '';
+      else renderEditMeasures(sub, item.values || {});
+      document.getElementById('wardrobeFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    function fillOutfitSelect(selectId, items) {
+      const sel = document.getElementById(selectId);
+      const prevVal = sel.value;
+      sel.innerHTML = [`<option value="">—</option>`].concat(items.map(i => `<option value="${i.id}">${i.name}</option>`)).join('');
+      if (items.some(i => i.id === prevVal)) sel.value = prevVal;
+    }
+
+    function renderOutfitBuilder() {
+      const profile = curProfile();
+      fillOutfitSelect('outfitTopSelect', TOP_SUBS.flatMap(sub => profile.presets[sub] || []));
+      fillOutfitSelect('outfitOuterSelect', OUTER_SUBS.flatMap(sub => profile.presets[sub] || []));
+      fillOutfitSelect('outfitBottomSelect', BOTTOM_SUBS.flatMap(sub => profile.presets[sub] || []));
+      fillOutfitSelect('outfitSneakerSelect', profile.presets.sneakers || []);
+      fillOutfitSelect('outfitAccessorySelect', profile.presets.accessories || []);
+      updateOutfitPreview();
+    }
+
+    function renderSlotHtml(item, fallbackEmoji, roleLabel) {
+      const media = item && item.photo ? `<img src="${item.photo}" alt="${item.name}" />` : `<div class="slot-placeholder">${fallbackEmoji}</div>`;
+      return `<div class="outfit-slot">${media}<span class="slot-role">${roleLabel}</span><span class="slot-name">${item ? item.name : '—'}</span></div>`;
+    }
+
+    function updateOutfitPreview() {
+      const map = getAllProfileItems(curProfile());
+      const top = map.get(document.getElementById('outfitTopSelect').value);
+      const outer = map.get(document.getElementById('outfitOuterSelect').value);
+      const bottom = map.get(document.getElementById('outfitBottomSelect').value);
+      const sneaker = map.get(document.getElementById('outfitSneakerSelect').value);
+      const accessory = map.get(document.getElementById('outfitAccessorySelect').value);
+      const slots = [renderSlotHtml(top, '👕', 'Top')];
+      if (outer) slots.push(renderSlotHtml(outer, '🧥', 'Outer'));
+      slots.push(renderSlotHtml(bottom, '👖', 'Bottom'));
+      slots.push(renderSlotHtml(sneaker, '👟', 'Sneakers'));
+      if (accessory) slots.push(renderSlotHtml(accessory, '🧢', 'Acc.'));
+      document.getElementById('outfitBuilderPreview').innerHTML = slots.join('');
+    }
+
+    function renderOutfitsList() {
+      const profile = curProfile();
+      const outfits = profile.outfits || [];
+      const list = document.getElementById('outfitsList');
+      document.getElementById('outfitsCount').textContent = outfits.length;
+      if (!outfits.length) { list.className = 'empty'; list.innerHTML = t().emptyOutfits; return; }
+      const map = getAllProfileItems(profile);
+      list.className = '';
+      list.innerHTML = outfits.map((o, idx) => {
+        const top = o.topId ? map.get(o.topId) : null;
+        const outer = o.outerId ? map.get(o.outerId) : null;
+        const bottom = o.bottomId ? map.get(o.bottomId) : null;
+        const sneaker = o.sneakerId ? map.get(o.sneakerId) : null;
+        const accessory = o.accessoryId ? map.get(o.accessoryId) : null;
+        const slots = [];
+        if (top || (!outer && !bottom && !sneaker && !accessory)) slots.push(renderSlotHtml(top, '👕', 'Top'));
+        if (outer) slots.push(renderSlotHtml(outer, '🧥', 'Outer'));
+        if (bottom) slots.push(renderSlotHtml(bottom, '👖', 'Bottom'));
+        if (sneaker) slots.push(renderSlotHtml(sneaker, '👟', 'Sneakers'));
+        if (accessory) slots.push(renderSlotHtml(accessory, '🧢', 'Acc.'));
+        return `<div class="outfit-card"><div class="outfit-header"><strong>${o.name}</strong><button type="button" class="mini-btn" onclick="window.deleteOutfit(${idx})">✕</button></div><div class="outfit-stack">${slots.join('')}</div></div>`;
+      }).join('');
+    }
+
+    window.deleteOutfit = (idx) => { curProfile().outfits.splice(idx, 1); saveDB(); renderOutfitsList(); renderProfilesList(); };
+
+    window.loadPreset = (sub, idx) => {
+      const item = curProfile().presets[sub]?.[idx];
+      if (!item || NO_MEASURE_SUBS.includes(sub)) return;
+      activeSub = sub; activeCat = SUB_TO_CAT[sub] || 'tee'; curProfile().ref[sub] = { ...item.values };
+      saveDB(); renderInputs(); switchView('home');
+    };
+
+    window.deletePreset = (sub, idx) => {
+      if (editingTarget && editingTarget.sub === sub && editingTarget.idx === idx) resetWardrobeForm();
+      curProfile().presets[sub].splice(idx, 1); saveDB();
+      renderAllPresets(); renderSneakersGallery(); renderProfilesList(); renderOutfitBuilder(); renderOutfitsList();
+    };
+
+    function compressPhoto(file, maxSize = 260) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const ratio = Math.min(maxSize / img.width, maxSize / img.height, 1);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * ratio); canvas.height = Math.round(img.height * ratio);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+        img.src = url;
+      });
+    }
+
+    function preprocessImage(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const scale = img.width < 1100 ? 2 : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width * scale; canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const adj = Math.max(0, Math.min(255, ((gray - 128) * 1.45) + 128));
+            d[i] = d[i + 1] = d[i + 2] = adj;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+
+    function cleanNumericToken(token) {
+      return token.replace(/cm|in|”|"/gi, '').replace(/[Oo]/g, '0').replace(/[lI|]/g, '1').replace(/S(?=\d)/g, '5').replace(/(?<=\d)S/g, '5').replace(/B/g, '8').replace(/,/g, '.');
+    }
+
+    function extractNumbers(line) {
+      const cleaned = line.replace(/(\d)\s*[.,]\s*(\d)/g, '$1.$2').replace(/\b[0-9OoIlSB,.\s]{2,}\b/g, (seg) => cleanNumericToken(seg));
+      return (cleaned.match(/\d{2,3}(?:\.\d)?/g) || []).map(n => parseFloat(n)).filter(n => n >= 15 && n <= 170);
+    }
+
+    function parseSizeTable(text, sub) {
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const fields = SCHEMA[sub];
+      let headerLineIdx = -1;
+      const headerCols = [];
+      for (let i = 0; i < lines.length; i++) {
+        const lower = lines[i].toLowerCase();
+        const found = [];
+        fields.forEach(f => {
+          for (const w of f.words) {
+            const idx = lower.indexOf(w);
+            if (idx !== -1) { found.push({ key: f.key, idx }); break; }
+          }
+        });
+        if (found.length >= 2) {
+          found.sort((a, b) => a.idx - b.idx);
+          found.forEach(item => headerCols.push(item.key));
+          headerLineIdx = i; break;
+        }
+      }
+      const colOrder = headerCols.length >= 2 ? headerCols : fields.map(f => f.key);
+      const sizeRegex = /^\s*(XS|S|M|L|XL|XXL|XXXL|2XL|3XL|4XL|[0-5])\b/i;
+      const rows = [];
+      lines.forEach((line, i) => {
+        if (i === headerLineIdx) return;
+        const sizeMatch = line.match(sizeRegex);
+        if (!sizeMatch) return;
+        const nums = extractNumbers(line.slice(sizeMatch[0].length));
+        if (nums.length >= 2) {
+          const values = {};
+          nums.forEach((val, idx) => { if (colOrder[idx]) values[colOrder[idx]] = String(val); });
+          rows.push({ size: sizeMatch[1].toUpperCase(), values });
+        }
+      });
+      let singleRow = null;
+      if (!rows.length && headerLineIdx !== -1) {
+        for (let i = headerLineIdx + 1; i < lines.length; i++) {
+          const nums = extractNumbers(lines[i]);
+          if (nums.length >= 2) {
+            const values = {};
+            nums.forEach((val, idx) => { if (colOrder[idx]) values[colOrder[idx]] = String(val); });
+            singleRow = { values, count: Object.keys(values).length };
+            break;
+          }
+        }
+      }
+      return { rows, singleRow };
+    }
+
+    function applyParsedSize(idx) {
+      const row = parsedRows[idx];
+      if (!row) return;
+      document.getElementById('vendorLabel').value = row.size;
+      db.vendor[activeSub] = { ...db.vendor[activeSub], ...row.values };
+      document.querySelectorAll('#ocrSizes .size-chip').forEach((btn, i) => btn.classList.toggle('active', i === idx));
+      saveDB(); renderInputs();
+    }
+
+    function renderSizeChips(rows) {
+      const box = document.getElementById('ocrSizes');
+      if (!rows.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.style.display = 'flex';
+      box.innerHTML = rows.map((r, i) => `<button type="button" class="size-chip" onclick="window.selectOcrSize(${i})">${r.size}</button>`).join('');
+    }
+
+    window.selectOcrSize = (idx) => applyParsedSize(idx);
+
+    async function handleOcrInput(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const status = document.getElementById('ocrStatus');
+      const preview = document.getElementById('ocrPreview');
+      const lang = db.settings.ocrLang || 'eng+spa+chi_sim';
+      status.style.display = 'block'; preview.style.display = 'none'; renderSizeChips([]);
+      status.textContent = 'Processing image...';
+      try {
+        const processed = await preprocessImage(file);
+        const res = await Tesseract.recognize(processed, lang, {
+          logger: m => { if (m.status === 'recognizing text') status.textContent = `OCR... ${Math.round(m.progress * 100)}%`; }
+        });
+        const text = res.data.text || '';
+        preview.textContent = text.trim() || 'No text detected.';
+        preview.style.display = 'block';
+        const { rows, singleRow } = parseSizeTable(text, activeSub);
+        parsedRows = rows;
+        if (rows.length) { renderSizeChips(rows); status.textContent = `Detected (${rows.length}):`; }
+        else if (singleRow) { db.vendor[activeSub] = { ...db.vendor[activeSub], ...singleRow.values }; saveDB(); renderInputs(); status.textContent = `Filled ${singleRow.count} value(s).`; }
+        else {
+          const lines = text.split('\n'); let matched = 0;
+          SCHEMA[activeSub].forEach(f => {
+            for (const line of lines) {
+              if (f.words.some(w => line.toLowerCase().includes(w))) {
+                const nums = extractNumbers(line);
+                if (nums.length) { db.vendor[activeSub][f.key] = String(nums[0]); matched++; break; }
+              }
+            }
+          });
+          saveDB(); renderInputs();
+          status.textContent = matched ? `Detected ${matched} value(s).` : 'Text extracted below.';
+        }
+      } catch (_) { status.textContent = 'OCR error. Try a clearer image.'; }
+      e.target.value = '';
+    }
+
+    // --- EVENTOS ---
+    document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+    document.querySelectorAll('[data-subview]').forEach(btn => btn.addEventListener('click', () => switchMenuSubview(btn.dataset.subview)));
+
+    document.getElementById('addSneakerQuickBtn').addEventListener('click', () => {
+      resetWardrobeForm(); switchMenuSubview('prendas');
+      document.getElementById('wardrobeSubSelect').value = 'sneakers';
+      toggleExtraField();
+      document.getElementById('wardrobeFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('headerProfileBadge').addEventListener('click', openProfileModal);
+    document.getElementById('closeProfileModalBtn').addEventListener('click', closeProfileModal);
+    document.getElementById('profileModal').addEventListener('click', (e) => { if (e.target.id === 'profileModal') closeProfileModal(); });
+
+    document.getElementById('openMeasuresModalBtn').addEventListener('click', openMeasuresModal);
+    document.getElementById('closeMeasuresModalBtn').addEventListener('click', closeMeasuresModal);
+    document.getElementById('backToProfileBtn').addEventListener('click', () => { closeMeasuresModal(); openProfileModal(); });
+    document.getElementById('measuresModal').addEventListener('click', (e) => { if (e.target.id === 'measuresModal') closeMeasuresModal(); });
+
+    document.getElementById('modalMeasuresSubSelect').addEventListener('change', (e) => renderModalMeasuresInputs(e.target.value));
+    document.getElementById('modalCopyMeasuresBtn').addEventListener('click', () => {
+      const targetSub = document.getElementById('modalMeasuresSubSelect').value;
+      const sourceSub = document.getElementById('modalCopyFromSelect').value;
+      if (!targetSub || !sourceSub) return;
+      modalDraftRef[targetSub] = { ...(modalDraftRef[sourceSub] || curProfile().ref[sourceSub] || DEFAULTS[sourceSub]) };
+      renderModalMeasuresInputs(targetSub);
+      const fb = document.getElementById('modalCopyFeedback');
+      fb.textContent = `${t().copiedFrom} ${subLabel(sourceSub)}.`;
+      fb.style.display = 'block';
+    });
+
+    document.getElementById('saveMeasuresModalBtn').addEventListener('click', () => {
+      curProfile().ref = modalDraftRef; saveDB(); renderInputs(); closeMeasuresModal();
+    });
+
+    document.getElementById('profileAvatarInput').addEventListener('change', handleAvatarChange);
+    document.getElementById('removeAvatarBtn').addEventListener('click', () => {
+      pendingAvatar = null;
+      renderAvatarContent(document.getElementById('modalAvatarPreview'), null, document.getElementById('modalProfileName').value);
+      document.getElementById('removeAvatarBtn').style.display = 'none';
+    });
+
+    document.getElementById('saveProfileModalBtn').addEventListener('click', () => {
+      const p = curProfile();
+      const newName = document.getElementById('modalProfileName').value.trim();
+      if (newName) p.name = newName;
+      p.avatar = pendingAvatar;
+      p.height = document.getElementById('modalProfileHeight').value.trim();
+      p.weight = document.getElementById('modalProfileWeight').value.trim();
+      p.build = document.getElementById('modalProfileBuild').value;
+      saveDB(); updateProfileLabels(); renderInputs(); renderProfilesList(); renderModalProfilesList(); closeProfileModal();
+    });
+
+    document.getElementById('modalAddProfileBtn').addEventListener('click', () => {
+      const name = prompt('New profile name:');
+      if (!name || !name.trim()) return;
+      const id = 'p_' + Date.now();
+      db.profiles[id] = createEmptyProfile(name.trim());
+      db.activeId = id; resetWardrobeForm(); saveDB();
+      renderInputs(); renderProfilesList(); renderAllPresets(); renderSneakersGallery(); renderOutfitBuilder(); renderOutfitsList(); openProfileModal();
+    });
+
+    document.querySelectorAll('[data-lang]').forEach(btn => btn.addEventListener('click', () => {
+      db.settings.lang = btn.dataset.lang; saveDB(); applyTranslations();
+    }));
+    document.querySelectorAll('[data-theme]').forEach(btn => btn.addEventListener('click', () => {
+      db.settings.theme = btn.dataset.theme; saveDB(); renderSettingsUI();
+    }));
+    document.querySelectorAll('#accentPalette .color-swatch').forEach(sw => sw.addEventListener('click', () => {
+      db.settings.accent = sw.dataset.accent; saveDB(); renderSettingsUI();
+    }));
+    document.getElementById('customAccentInput').addEventListener('input', (e) => {
+      db.settings.accent = e.target.value; saveDB(); renderSettingsUI();
+    });
+    document.querySelectorAll('[data-unit]').forEach(btn => btn.addEventListener('click', () => {
+      db.settings.unit = btn.dataset.unit; saveDB(); renderSettingsUI(); renderInputs(); renderAllPresets();
+    }));
+    document.querySelectorAll('[data-fit]').forEach(btn => btn.addEventListener('click', () => {
+      db.settings.fitPref = btn.dataset.fit; saveDB(); renderSettingsUI(); updateComparison();
+    }));
+    document.querySelectorAll('[data-ocr-lang]').forEach(btn => btn.addEventListener('click', () => {
+      db.settings.ocrLang = btn.dataset.ocrLang; saveDB(); renderSettingsUI(); updateOcrUploadLabel();
+    }));
+
+    document.getElementById('exportJsonBtn').addEventListener('click', handleExportJson);
+    document.getElementById('importJsonInput').addEventListener('change', handleImportJson);
+
+    document.getElementById('clearCacheBtn').addEventListener('click', async () => {
+      try {
+        if ('caches' in window) { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); }
+        if ('serviceWorker' in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update())); }
+        location.reload();
+      } catch (_) { alert('Error clearing cache.'); }
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      if (!confirm('Delete ALL profiles, items, photos, and outfits?')) return;
+      if (!confirm('This cannot be undone. Continue?')) return;
+      localStorage.removeItem('sizecheck_db_v4');
+      location.reload();
+    });
+
+    document.getElementById('goWardrobeBtn').addEventListener('click', () => { resetWardrobeForm(); switchView('menu'); switchMenuSubview('prendas'); });
+    document.getElementById('wardrobeSubSelect').addEventListener('change', toggleExtraField);
+    document.getElementById('wardrobeSearchInput').addEventListener('input', (e) => { wardrobeSearchQuery = e.target.value; renderAllPresets(); });
+    document.getElementById('clearSearchBtn').addEventListener('click', () => { wardrobeSearchQuery = ''; document.getElementById('wardrobeSearchInput').value = ''; renderAllPresets(); });
+    document.getElementById('cancelEditBtn').addEventListener('click', resetWardrobeForm);
+
+    ['outfitTopSelect', 'outfitOuterSelect', 'outfitBottomSelect', 'outfitSneakerSelect', 'outfitAccessorySelect']
+      .forEach(id => document.getElementById(id).addEventListener('change', updateOutfitPreview));
+
+    document.getElementById('saveOutfitBtn').addEventListener('click', () => {
+      const topId = document.getElementById('outfitTopSelect').value;
+      const outerId = document.getElementById('outfitOuterSelect').value;
+      const bottomId = document.getElementById('outfitBottomSelect').value;
+      const sneakerId = document.getElementById('outfitSneakerSelect').value;
+      const accessoryId = document.getElementById('outfitAccessorySelect').value;
+      if (!topId && !outerId && !bottomId && !sneakerId && !accessoryId) { alert('Select at least one item.'); return; }
+      const nameInput = document.getElementById('outfitName');
+      curProfile().outfits.unshift({
+        id: 'o_' + Date.now(), name: nameInput.value.trim() || `Outfit ${curProfile().outfits.length + 1}`,
+        topId: topId || null, outerId: outerId || null, bottomId: bottomId || null, sneakerId: sneakerId || null, accessoryId: accessoryId || null
+      });
+      nameInput.value = ''; saveDB(); renderOutfitsList(); renderProfilesList();
+    });
+
+    document.getElementById('addProfileBtn').addEventListener('click', () => {
+      const name = prompt('New profile name:');
+      if (!name || !name.trim()) return;
+      const id = 'p_' + Date.now();
+      db.profiles[id] = createEmptyProfile(name.trim());
+      db.activeId = id; resetWardrobeForm(); saveDB();
+      renderInputs(); renderProfilesList(); renderAllPresets(); renderSneakersGallery(); renderOutfitBuilder(); renderOutfitsList();
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      activeCat = btn.dataset.cat; activeSub = SUBTYPES[activeCat][0].id; renderInputs();
+    }));
+    document.getElementById('subtypeSelect').addEventListener('change', (e) => { activeSub = e.target.value; renderInputs(); });
+    document.getElementById('vendorLabel').addEventListener('input', updateComparison);
+
+    document.getElementById('clearVendorBtn').addEventListener('click', () => {
+      db.vendor[activeSub] = {}; parsedRows = [];
+      document.getElementById('vendorLabel').value = '';
+      document.getElementById('ocrPreview').style.display = 'none';
+      document.getElementById('ocrStatus').style.display = 'none';
+      document.getElementById('ocrSizes').style.display = 'none';
+      saveDB(); renderInputs();
+    });
+
+    document.getElementById('garmentPhotoInput').addEventListener('change', handleGarmentPhotoChange);
+    document.getElementById('removePhotoBtn').addEventListener('click', () => {
+      pendingPhoto = null;
+      document.getElementById('photoPreviewWrap').style.display = 'none';
+      document.getElementById('photoPreviewImg').src = '';
+    });
+
+    document.getElementById('savePresetBtn').addEventListener('click', () => {
+      const sub = document.getElementById('wardrobeSubSelect').value || activeSub;
+      const name = document.getElementById('refName').value.trim() || subLabel(sub);
+      const profile = curProfile();
+      ensureSubKey(profile.presets, sub, []);
+      const updatedItem = {
+        id: editingTarget ? editingTarget.id : `${sub}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+        name, photo: pendingPhoto
+      };
+      if (NO_MEASURE_SUBS.includes(sub)) {
+        updatedItem.size = document.getElementById('sneakerSizeInput').value.trim();
+      } else {
+        ensureSubKey(profile.ref, sub, { ...DEFAULTS[sub] });
+        if (editingTarget) {
+          const vals = {};
+          SCHEMA[sub].forEach(f => { const el = document.getElementById(`em_${f.key}`); vals[f.key] = el ? displayToCm(el.value) : ''; });
+          updatedItem.values = vals;
+        } else updatedItem.values = { ...profile.ref[sub] };
+      }
+      if (editingTarget) {
+        if (editingTarget.sub === sub) profile.presets[sub][editingTarget.idx] = updatedItem;
+        else { profile.presets[editingTarget.sub].splice(editingTarget.idx, 1); profile.presets[sub].unshift(updatedItem); }
+      } else {
+        profile.presets[sub].unshift(updatedItem);
+        profile.presets[sub] = profile.presets[sub].slice(0, 30);
+      }
+      resetWardrobeForm(); saveDB(); renderAllPresets(); renderSneakersGallery(); renderProfilesList(); renderOutfitBuilder(); renderOutfitsList();
+    });
+
+    document.getElementById('ocrInput').addEventListener('change', handleOcrInput);
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    applyTranslations();
+  </script>
+</body>
+</html>
